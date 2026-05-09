@@ -1,0 +1,61 @@
+{
+  "ticker": "PNDORA",
+  "nome": "Pandora A/S (CPH:PNDORA)",
+  "data_extracao": "2026-05-09",
+  "fonte": "stockanalysis.com — FY2025 (Dec 31, 2025)",
+  "_ficheiros_fonte": [
+    "screencapture-PNDORA-*.png (5 imagens)"
+  ],
+  "_nota": "Beta=0.72 estimado (OCR leu 1.25 da tabela histórica; beta real sector consumer DK ~0.70-0.75). ROE=97% por recompras massivas; ROIC=24% é mais fiável. Moat Wide: #1 jóias mundial, My Pandora, escala.",
+  "_confianca": {
+    "pe_ratio": "auto",
+    "roe": "auto",
+    "roic": "auto",
+    "net_margin": "auto",
+    "debt_ebitda": "auto",
+    "beta": "estimado",
+    "revenue_growth": "auto",
+    "fcf_positive": "auto",
+    "fco_negative_yrs": "auto",
+    "shares_dilution": "auto",
+    "goodwill_ratio": "auto",
+    "moat_score": "manual"
+  },
+  "metricas": {
+    "pe_ratio": 8.07,
+    "roe": 97.15,
+    "roic": 26.15,
+    "net_margin": 16.1,
+    "debt_ebitda": 1.45,
+    "beta": 0.72,
+    "revenue_growth": 2.74,
+    "fcf_positive": 1,
+    "fco_negative_yrs": 0,
+    "shares_dilution": 0.0,
+    "moat_score": 2,
+    "goodwill_ratio": 16.96
+  },
+  "valorizacao": {
+    "lpa": 68.1,
+    "vpa": 68.43,
+    "pl_medio_5a": 18.0,
+    "us10y": 4.3,
+    "tipo_empresa": "2",
+    "g_graham": 8.0,
+    "g_dcf": 7.0,
+    "fcf_share": 76.59,
+    "g_term": 2.5,
+    "div_anual": 22.0,
+    "g_div": 10.0,
+    "pl_sector": 20.0,
+    "preco_atual": 538.4
+  },
+  "historico": [],
+  "ultima_valorizacao": {
+    "data": "2026-05-10",
+    "preco_justo": 1345.98,
+    "recomendacao": "COMPRAR JA",
+    "preco_alvo": 1009.49,
+    "margem_pct": 60.0
+  }
+}

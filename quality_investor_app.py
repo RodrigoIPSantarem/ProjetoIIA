@@ -1,619 +1,759 @@
 # quality_investor_app.py
 # =============================================================================
-# IIA — Trabalho Prático
-# Sistema de Apoio à Decisão de Investimento (Protocolo Quality)
+# IIA — Trabalho Prático | Ponto de Entrada Único do Sistema
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
-# FICHEIRO: Interface Interactiva
+# COMO CORRER:  py quality_investor_app.py
 #
-# COMO CORRER:
-#   python quality_investor_app.py
-#
-# DEPENDÊNCIAS:
-#   Corre primeiro generate_dataset.py para criar o dataset.
-#   Este ficheiro treina o modelo automaticamente ao arrancar.
-#
-# O QUE FAZ:
-#   Apresenta um menu com 4 opções:
-#     [1] Analisar empresa (introduzir métricas manualmente)
-#     [2] Analisar empresa a partir de ficheiro JSON
-#     [3] Ver estatísticas do modelo
-#     [4] Sair
-#
-#   Na opção 1, o utilizador introduz cada métrica uma a uma.
-#   O sistema valida o input, aplica kill switches, corre o modelo
-#   e apresenta a decisão final de forma clara e formatada.
+# MENU PRINCIPAL:
+#   [1] ANALISAR EMPRESA
+#         [1.1] Input manual  [1.2] Seleccionar JSON  [1.3] Extrair de PDF/imagem
+#   [2] GERIR DATASET
+#         [2.1] Gerar novo dataset  [2.2] Ver estatísticas
+#   [3] MODELOS DE ML
+#         [3.1] Estatísticas MLP   [3.2] Comparação KNN vs MLP
+#   [4] SAIR
 # =============================================================================
 
-import sys
-import os
+import sys, os, json, glob
 import numpy as np
+from sklearn import model_selection
+from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.neighbors import KNeighborsClassifier
 
-# Importar tudo do classificador — evita duplicação de código
 from quality_investor_classifier import (
-    carregar_dataset_mais_recente,
-    preparar_dados,
-    treinar_modelo,
-    avaliar_modelo,
-    aplicar_kill_switches,
-    gerar_decisao_final,
-    CLASS_NAMES,
-    FEATURE_NAMES,
+    carregar_dataset_mais_recente, preparar_dados, treinar_modelo,
+    aplicar_kill_switches, gerar_decisao_final,
+    CLASS_NAMES, FEATURE_NAMES,
 )
 
-from sklearn import model_selection
-
-
 # =============================================================================
-# CONFIGURAÇÃO DA INTERFACE — definição de cada campo de input
+# ESTADO GLOBAL DA SESSÃO
 # =============================================================================
-
-# Cada entrada define:
-#   chave       → nome interno (deve coincidir com FEATURE_NAMES)
-#   label       → texto apresentado ao utilizador
-#   minimo      → valor mínimo aceite
-#   maximo      → valor máximo aceite
-#   tipo        → "float" ou "int"
-#   ajuda       → explicação curta da métrica
-CAMPOS_INPUT = [
-    {
-        "chave":  "pe_ratio",
-        "label":  "P/L (Price-to-Earnings)",
-        "minimo": 0.0, "maximo": 200.0, "tipo": "float",
-        "ajuda":  "Rácio preço/lucro. Ex: 25.0  |  Tech: 15-30, Banca: 8-12, Utilities: 12-18",
-    },
-    {
-        "chave":  "roe",
-        "label":  "ROE — Return on Equity (%)",
-        "minimo": -100.0, "maximo": 200.0, "tipo": "float",
-        "ajuda":  "Rentabilidade do capital proprio. Ex: 18.5  |  Bom: >15%, Fraco: <8%",
-    },
-    {
-        "chave":  "roic",
-        "label":  "ROIC — Return on Invested Capital (%)",
-        "minimo": -100.0, "maximo": 200.0, "tipo": "float",
-        "ajuda":  "Rentabilidade do capital total. Ex: 14.0  |  Bom: >15%, Fraco: <8%",
-    },
-    {
-        "chave":  "net_margin",
-        "label":  "Margem Liquida (%)",
-        "minimo": -100.0, "maximo": 100.0, "tipo": "float",
-        "ajuda":  "Lucro por cada euro de receita. Ex: 22.0  |  Excelente: >20%, Fraca: <5%",
-    },
-    {
-        "chave":  "debt_ebitda",
-        "label":  "Divida / EBITDA (racio)",
-        "minimo": 0.0, "maximo": 20.0, "tipo": "float",
-        "ajuda":  "Nivel de endividamento. Ex: 1.5  |  Kill Switch: >4.0x  |  Utilities toleram 4x",
-    },
-    {
-        "chave":  "beta",
-        "label":  "Beta (volatilidade relativa ao mercado)",
-        "minimo": 0.0, "maximo": 5.0, "tipo": "float",
-        "ajuda":  "1.0 = igual ao mercado. Ex: 0.85  |  Kill Switch: >1.5  |  Alta convicao: <1.0",
-    },
-    {
-        "chave":  "revenue_growth",
-        "label":  "Crescimento de Receita anual (%)",
-        "minimo": -50.0, "maximo": 200.0, "tipo": "float",
-        "ajuda":  "Crescimento da facturacao no ultimo ano. Ex: 12.0  |  Negativo = empresa em declinio",
-    },
-    {
-        "chave":  "fcf_positive",
-        "label":  "Free Cash Flow positivo? (1=Sim, 0=Nao)",
-        "minimo": 0, "maximo": 1, "tipo": "int",
-        "ajuda":  "FCF = Caixa Operacional - CapEx. Obrigatorio positivo para tech sem lucro GAAP",
-    },
-    {
-        "chave":  "fco_negative_yrs",
-        "label":  "Anos consecutivos com FCO negativo",
-        "minimo": 0, "maximo": 20, "tipo": "int",
-        "ajuda":  "Fluxo de Caixa Operacional negativo. Kill Switch se >= 2 anos (sem excepcoes, v3.6)",
-    },
-    {
-        "chave":  "shares_dilution",
-        "label":  "Diluicao de accoes em 3 anos (%)",
-        "minimo": -50.0, "maximo": 100.0, "tipo": "float",
-        "ajuda":  "Aumento do numero de accoes em circulacao. Kill Switch: >10%  |  Negativo = recompras",
-    },
-    {
-        "chave":  "moat_score",
-        "label":  "Moat Score (0=Nenhum, 1=Narrow, 2=Wide)",
-        "minimo": 0, "maximo": 2, "tipo": "int",
-        "ajuda":  "Vantagem competitiva: Switching Costs, Network Effects, Intangibles, Cost Adv., Scale",
-    },
-    {
-        "chave":  "goodwill_ratio",
-        "label":  "Goodwill / Activos Totais (%)",
-        "minimo": 0.0, "maximo": 100.0, "tipo": "float",
-        "ajuda":  "Peso do goodwill no balanco. Kill Switch: >50%  |  Risco de impairment charge",
-    },
-]
-
+class Estado:
+    modelo=None; scaler=None; X_test=None; y_test=None; accuracy=None; df=None
+E = Estado()
 
 # =============================================================================
 # UTILITÁRIOS DE APRESENTAÇÃO
 # =============================================================================
-
-LARGURA = 60  # largura das linhas de separador
-
-
-def linha(char="="):
-    """Imprime uma linha de separação."""
-    print(char * LARGURA)
-
-
-def titulo(texto):
-    """Imprime um cabeçalho centrado entre separadores."""
-    linha()
-    print(texto.center(LARGURA))
-    linha()
-
-
-def limpar_ecra():
-    """Limpa o ecrã (funciona em Windows e Unix)."""
-    os.system("cls" if os.name == "nt" else "clear")
-
-
-def cor_classe(classe_nome):
-    """
-    Devolve um símbolo visual associado a cada classe.
-    Não usa cores ANSI para garantir compatibilidade universal.
-    """
-    simbolos = {
-        "REJEITADA": "[X]",
-        "FRACA":     "[-]",
-        "RAZOAVEL":  "[~]",
-        "MUITO_BOA": "[+]",
-        "EXCELENTE": "[*]",
-    }
-    return simbolos.get(classe_nome, "[ ]")
-
-
-def barra_probabilidade(prob, largura=25):
-    """Gera uma barra de texto representando uma probabilidade (0.0 a 1.0)."""
-    preenchido = int(prob * largura)
-    vazio      = largura - preenchido
-    return "[" + "#" * preenchido + "." * vazio + "]"
-
+L = 62
+def sep(c="="): print(c*L)
+def tit(t):
+    sep(); print(t.center(L)); sep()
+def cab(t):
+    os.system("cls" if os.name=="nt" else "clear"); tit(f"  {t}  ")
+def pausa(m="\n  Prima Enter para continuar..."): input(m)
+def barra(p,w=24): return "["+"#"*int(p*w)+"."*(w-int(p*w))+"]"
+def sim_cls(n): return {"REJEITADA":"[X]","FRACA":"[-]","RAZOAVEL":"[~]",
+                         "MUITO_BOA":"[+]","EXCELENTE":"[*]"}.get(n,"[ ]")
 
 # =============================================================================
-# INPUT VALIDADO
+# CAMPOS DE INPUT
 # =============================================================================
+CAMPOS = [
+    {"k":"pe_ratio",        "l":"P/L (Price-to-Earnings)",              "mn":0.0,  "mx":200.0,"t":"float","a":"Ex: 25.0  |  Tech:15-30  Banca:8-12"},
+    {"k":"roe",             "l":"ROE — Return on Equity (%)",            "mn":-100.,"mx":200.0,"t":"float","a":"Ex: 18.5  |  Bom:>15%  Fraco:<8%"},
+    {"k":"roic",            "l":"ROIC — Return on Invested Capital (%)","mn":-100.,"mx":200.0,"t":"float","a":"Ex: 14.0  |  Bom:>15%  Fraco:<8%"},
+    {"k":"net_margin",      "l":"Margem Liquida (%)",                    "mn":-100.,"mx":100.0,"t":"float","a":"Ex: 22.0  |  Excelente:>20%  Fraca:<5%"},
+    {"k":"debt_ebitda",     "l":"Divida / EBITDA",                       "mn":0.0,  "mx":20.0, "t":"float","a":"Ex: 1.5  |  Kill Switch: >4.0x"},
+    {"k":"beta",            "l":"Beta (volatilidade vs mercado)",         "mn":0.0,  "mx":5.0,  "t":"float","a":"Ex: 0.85  |  Kill Switch:>1.5  Alta Convicao:<1.0"},
+    {"k":"revenue_growth",  "l":"Crescimento de Receita anual (%)",       "mn":-50.0,"mx":200.0,"t":"float","a":"Ex: 12.0  |  Negativo = empresa em declinio"},
+    {"k":"fcf_positive",    "l":"Free Cash Flow positivo? (1=Sim 0=Nao)","mn":0,    "mx":1,    "t":"int",  "a":"FCF = Caixa Operacional - CapEx"},
+    {"k":"fco_negative_yrs","l":"Anos consecutivos de FCO negativo",      "mn":0,    "mx":20,   "t":"int",  "a":"Kill Switch se >= 2 anos (v3.6)"},
+    {"k":"shares_dilution", "l":"Diluicao de accoes em 3 anos (%)",       "mn":-50.0,"mx":100.0,"t":"float","a":"Kill Switch:>10%  Negativo=recompras(bom)"},
+    {"k":"moat_score",      "l":"Moat Score (0=Nenhum 1=Narrow 2=Wide)", "mn":0,    "mx":2,    "t":"int",  "a":"Switching/Network/Intangibles/CostAdv/Scale"},
+    {"k":"goodwill_ratio",  "l":"Goodwill / Activos Totais (%)",          "mn":0.0,  "mx":100.0,"t":"float","a":"Kill Switch:>50%  Risco de impairment"},
+]
 
-def pedir_valor(campo):
-    """
-    Pede ao utilizador o valor de um campo, com validação de tipo e intervalo.
-    Aceita 'q' para cancelar a análise a qualquer momento.
-    Repete o pedido até receber um valor válido.
-
-    Parâmetros:
-        campo: dicionário com chave, label, minimo, maximo, tipo, ajuda
-
-    Retorna:
-        o valor validado (float ou int), ou None se o utilizador cancelar
-    """
+def pedir_val(c):
     while True:
-        print(f"\n  {campo['label']}")
-        print(f"  Ajuda : {campo['ajuda']}")
-        print(f"  Limite: [{campo['minimo']} a {campo['maximo']}]", end="  ")
-
-        entrada = input("Valor (ou 'q' para cancelar): ").strip()
-
-        # Permitir cancelar em qualquer momento
-        if entrada.lower() == "q":
-            return None
-
-        # Validar se é um número do tipo correcto
+        print(f"\n  {c['l']}")
+        print(f"  Ajuda : {c['a']}")
+        print(f"  Limite: [{c['mn']} a {c['mx']}]", end="  ")
+        e = input("Valor (ou 'q'): ").strip()
+        if e.lower()=="q": return None
         try:
-            if campo["tipo"] == "int":
-                valor = int(entrada)
-            else:
-                valor = float(entrada.replace(",", "."))  # aceitar vírgula como decimal
+            v = int(e) if c["t"]=="int" else float(e.replace(",","."))
         except ValueError:
-            print(f"  [ERRO] Introduz um numero {campo['tipo']}. Tenta novamente.")
-            continue
+            print(f"  [ERRO] Numero {c['t']} obrigatorio."); continue
+        if not (c["mn"]<=v<=c["mx"]):
+            print(f"  [ERRO] Fora do intervalo [{c['mn']},{c['mx']}]."); continue
+        return v
 
-        # Validar se está dentro do intervalo permitido
-        if not (campo["minimo"] <= valor <= campo["maximo"]):
-            print(f"  [ERRO] Valor fora do intervalo [{campo['minimo']}, {campo['maximo']}].")
-            continue
-
-        return valor
-
-
-def pedir_nome_empresa():
-    """Pede o nome da empresa com validação básica (não pode ficar vazio)."""
+def pedir_nome():
     while True:
-        nome = input("\n  Nome da empresa (ou 'q' para cancelar): ").strip()
-        if nome.lower() == "q":
-            return None
-        if nome:
-            return nome
-        print("  [ERRO] O nome nao pode ser vazio.")
-
+        n = input("\n  Nome da empresa (ou 'q'): ").strip()
+        if n.lower()=="q": return None
+        if n: return n
+        print("  [ERRO] Nome vazio.")
 
 # =============================================================================
-# APRESENTAÇÃO DE RESULTADOS
+# APRESENTAÇÃO DE RESULTADO
 # =============================================================================
+def mostrar_resultado(nome, metricas):
+    rej, razoes = aplicar_kill_switches(metricas)
+    sep(); print(f"  RESULTADO: {nome}"); sep()
 
-def apresentar_resultado(nome, metricas, resultado_ks, modelo, scaler):
-    """
-    Corre o pipeline completo (kill switches + ML + decisão) e imprime
-    o resultado de forma clara e estruturada.
-    """
-    rejeitada, razoes = resultado_ks
-
-    linha()
-    print(f"  RESULTADO: {nome}")
-    linha()
-
-    # --- Secção 1: Kill Switches ---
     print("\n  CAMADA 1 — Kill Switches")
-    linha("-")
-    if rejeitada:
+    sep("-")
+    if rej:
         print("  Estado : REPROVADA")
-        for r in razoes:
-            print(f"  [KS] {r}")
-        print()
-        linha()
-        print("  ACCAO FINAL: NAO INVESTIR")
-        print("  (rejeitada antes de chegar ao modelo ML)")
-        linha()
-        return
+        for r in razoes: print(f"  [KS] {r}")
+        print(); sep()
+        print("  ACCAO FINAL: NAO INVESTIR"); sep(); return
 
-    print("  Estado : PASSOU (todos os filtros OK)")
+    print("  Estado : PASSOU")
 
-    # --- Secção 2: Modelo ML ---
-    print("\n  CAMADA 2 — Modelo de ML (MLP)")
-    linha("-")
+    print("\n  CAMADA 2 — Modelo ML (MLP)")
+    sep("-")
+    x      = np.array([[metricas.get(f,0) for f in FEATURE_NAMES]])
+    xn     = E.scaler.transform(x)
+    cl     = E.modelo.predict(xn)[0]
+    probs  = E.modelo.predict_proba(xn)[0]
+    nc     = CLASS_NAMES[cl]
+    print(f"  Classificacao: {sim_cls(nc)} {nc}\n")
+    for i,(n2,p) in enumerate(zip(CLASS_NAMES,probs)):
+        m = " <-- prevista" if i==cl else ""
+        print(f"    {n2:12s} {barra(p)} {p:5.1%}{m}")
 
-    # Construir vector de features e normalizar
-    x = np.array([[metricas.get(f, 0) for f in FEATURE_NAMES]])
-    x_norm = scaler.transform(x)
-
-    classe_prevista = modelo.predict(x_norm)[0]
-    probs           = modelo.predict_proba(x_norm)[0]
-
-    nome_classe = CLASS_NAMES[classe_prevista]
-    print(f"  Classificacao: {cor_classe(nome_classe)} {nome_classe}")
-    print()
-    print("  Distribuicao de probabilidades:")
-    for i, (nc, p) in enumerate(zip(CLASS_NAMES, probs)):
-        marcador = " <-- prevista" if i == classe_prevista else ""
-        print(f"    {nc:12s} {barra_probabilidade(p)} {p:5.1%}{marcador}")
-
-    # --- Secção 3: Decisão Final ---
     print("\n  CAMADA 3 — Decisao Final")
-    linha("-")
-    decisao = gerar_decisao_final(classe_prevista, metricas)
-
-    print(f"  Accao           : {decisao['accao']}")
-    print(f"  Limite posicao  : {decisao['limite_posicao']} do portfolio")
-    print(f"  Justificacao    : {decisao['justificacao']}")
-
-    # Nota adicional sobre margem de segurança (protocolo Secção 9)
-    if decisao["accao"] == "COMPRAR":
-        print()
-        print("  LEMBRETE DO PROTOCOLO:")
-        print("  Comprar apenas se Preco <= 75% do Preco Justo (margem 25%).")
-        print("  Se nao houver oportunidade de preco, o capital vai para ETF Core.")
-
-    linha()
-
+    sep("-")
+    d = gerar_decisao_final(cl, metricas)
+    print(f"  Accao         : {d['accao']}")
+    print(f"  Limite posicao: {d['limite_posicao']} do portfolio")
+    print(f"  Justificacao  : {d['justificacao']}")
+    if d["accao"]=="COMPRAR":
+        print("\n  LEMBRETE: Comprar apenas se Preco <= 75% do Preco Justo.")
+    sep()
 
 # =============================================================================
-# OPÇÕES DO MENU
+# LISTAR JSONs
 # =============================================================================
-
-def opcao_analisar_manual(modelo, scaler):
-    """
-    Opção 1 do menu: análise de uma empresa com input manual.
-    O utilizador introduz cada métrica uma a uma, com explicação e validação.
-    """
-    limpar_ecra()
-    titulo("  ANALISE MANUAL DE EMPRESA  ")
-
-    print("\n  Introduz as metricas financeiras da empresa.")
-    print("  Em qualquer campo, escreve 'q' para cancelar.\n")
-
-    # Pedir o nome
-    nome = pedir_nome_empresa()
-    if nome is None:
-        print("\n  Analise cancelada.")
-        input("\n  Prima Enter para continuar...")
-        return
-
-    # Pedir cada métrica
-    metricas = {}
-    for campo in CAMPOS_INPUT:
-        valor = pedir_valor(campo)
-        if valor is None:
-            print("\n  Analise cancelada.")
-            input("\n  Prima Enter para continuar...")
-            return
-        metricas[campo["chave"]] = valor
-
-    # Mostrar resumo das métricas introduzidas
-    print("\n")
-    linha("-")
-    print("  RESUMO DAS METRICAS INTRODUZIDAS:")
-    linha("-")
-    for campo in CAMPOS_INPUT:
-        chave = campo["chave"]
-        print(f"  {campo['label']:40s}: {metricas[chave]}")
-
-    input("\n  Prima Enter para analisar...")
-
-    # Correr o pipeline
-    resultado_ks = aplicar_kill_switches(metricas)
-    apresentar_resultado(nome, metricas, resultado_ks, modelo, scaler)
-
-    input("\n  Prima Enter para voltar ao menu...")
-
-
-def listar_jsons_disponiveis():
-    """
-    Procura ficheiros JSON de empresas na pasta actual e em exemplos/.
-    Devolve lista de dicionários com caminho, nome, ticker, data e versões.
-    """
-    import glob as _glob, json as _json
-    candidatos = (
-        _glob.glob("*.json") +
-        _glob.glob("exemplos/*.json") +
-        _glob.glob("exemplo_*.json")
-    )
-    candidatos = [f for f in sorted(set(candidatos))
-                  if not os.path.basename(f).startswith("quality_dataset")]
-    resultado = []
-    for caminho in candidatos:
+def listar_jsons():
+    cands = glob.glob("*.json")+glob.glob("exemplos/*.json")+glob.glob("exemplo_*.json")
+    res = []
+    for c in sorted(set(cands)):
+        if os.path.basename(c).startswith("quality_dataset"): continue
         try:
-            with open(caminho, encoding="utf-8") as fh:
-                dados = _json.load(fh)
-            resultado.append({
-                "caminho": caminho,
-                "ticker":  dados.get("ticker", ""),
-                "nome":    dados.get("nome", os.path.basename(caminho)),
-                "data":    dados.get("data_extracao", ""),
-                "versoes": len(dados.get("historico", [])),
-            })
-        except Exception:
-            resultado.append({"caminho": caminho, "ticker": "",
-                              "nome": os.path.basename(caminho), "data": "", "versoes": 0})
-    return resultado
+            with open(c,encoding="utf-8") as f: d=json.load(f)
+            res.append({"c":c,"tk":d.get("ticker",""),"nm":d.get("nome",c),
+                        "dt":d.get("data_extracao",""),"v":len(d.get("historico",[]))})
+        except: res.append({"c":c,"tk":"","nm":os.path.basename(c),"dt":"","v":0})
+    return res
 
-
-def opcao_analisar_json(modelo, scaler):
-    """
-    Opção 2 do menu: análise a partir de ficheiro JSON.
-
-    Lista automaticamente os JSONs disponíveis na pasta — o utilizador
-    escolhe pelo número, sem ter de escrever o caminho manualmente.
-
-    Formato esperado do JSON:
-    {
-      "nome": "Microsoft Corp",
-      "metricas": { "pe_ratio": 28.5, "roe": 38.0, ... }
-    }
-    """
-    import json as _json
-
+# =============================================================================
+# MENU 1 — ANALISAR EMPRESA
+# =============================================================================
+def menu_analisar():
     while True:
-        limpar_ecra()
-        titulo("  ANALISE A PARTIR DE JSON  ")
+        cab("ANALISAR EMPRESA")
+        print("\n  [1] Input manual (campo a campo)")
+        print("  [2] Seleccionar empresa (JSON)")
+        print("  [3] Extrair dados de PDF ou imagem")
+        print("  [0] Voltar\n"); sep("-")
+        op = input("  Opcao: ").strip()
+        if op=="1": analisar_manual()
+        elif op=="2": analisar_json()
+        elif op=="3": extrair_ficheiros()
+        elif op=="0": return
 
-        # Listar ficheiros disponíveis
-        ficheiros = listar_jsons_disponiveis()
+def analisar_manual():
+    cab("ANALISE MANUAL")
+    print("\n  Escreve 'q' em qualquer campo para cancelar.\n")
+    nome = pedir_nome()
+    if not nome: return
+    m = {}
+    for c in CAMPOS:
+        v = pedir_val(c)
+        if v is None: return
+        m[c["k"]] = v
+    print("\n"); sep("-"); print("  RESUMO:"); sep("-")
+    for c in CAMPOS: print(f"  {c['l']:42s}: {m[c['k']]}")
+    pausa("\n  Prima Enter para analisar...")
+    mostrar_resultado(nome, m)
+    _oferecer_valorizacao(nome)
+    pausa()
 
-        if not ficheiros:
-            print("\n  Nenhum ficheiro JSON encontrado na pasta actual.")
-            print("  Corre primeiro: py gerar_enunciado_e_exemplos.py")
-            input("\n  Prima Enter para voltar ao menu...")
+def analisar_json():
+    while True:
+        cab("SELECCIONAR JSON")
+        js = listar_jsons()
+        if not js:
+            print("\n  Nenhum JSON encontrado.")
+            print("  Usa a opcao [3] para extrair dados de PDFs.")
+            pausa(); return
+        print("\n  Empresas disponiveis:\n")
+        for i,item in enumerate(js,1):
+            tk  = f"[{item['tk']}]" if item['tk'] else "[---]"
+            dt  = f"  {item['dt']}" if item['dt'] else ""
+            vs  = f" | v{item['v']+1}" if item['v']>0 else ""
+            print(f"    [{i}] {tk:8s} {item['nm'][:38]:38s}{dt}{vs}")
+        print(f"\n    [0] Voltar"); sep("-")
+        e = input("  Escolhe: ").strip()
+        if e in("0","q"): return
+        try:
+            idx = int(e)
+            if not (1<=idx<=len(js)): raise ValueError
+        except ValueError:
+            print(f"  [ERRO] Numero entre 0 e {len(js)}."); pausa(); continue
+        try:
+            with open(js[idx-1]["c"],encoding="utf-8") as f: d=json.load(f)
+            nome_e = d.get("nome","Empresa")
+            mostrar_resultado(nome_e, d.get("metricas",{}))
+            _oferecer_valorizacao(nome_e)
+        except Exception as ex:
+            print(f"\n  [ERRO] {ex}")
+        pausa("\n  Prima Enter para analisar outro ou voltar...")
+
+# Pasta raiz onde o utilizador coloca os dados brutos das empresas
+PASTA_DADOS = "DadosEmpresasBrutos"
+EXTS_SUPORTADAS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+
+
+
+def _configurar_tesseract_ocr():
+    """Localiza e configura o Tesseract automaticamente no Windows."""
+    import shutil
+    try:
+        import pytesseract
+    except ImportError:
+        return False
+    if shutil.which("tesseract"):
+        return True
+    for p in [
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+        r"C:\Tesseract-OCR\tesseract.exe",
+    ]:
+        if os.path.isfile(p):
+            pytesseract.pytesseract.tesseract_cmd = p
+            return True
+    return False
+
+def _ler_texto_ficheiro(caminho):
+    """
+    Lê o texto de um PDF ou imagem.
+    Retorna string vazia se não conseguir extrair.
+    """
+    ext = os.path.splitext(caminho)[1].lower()
+    texto = ""
+    try:
+        if ext == ".pdf":
+            try:
+                import pdfplumber
+                with pdfplumber.open(caminho) as pdf:
+                    for p in pdf.pages:
+                        t = p.extract_text()
+                        if t: texto += t + "\n"
+            except ImportError:
+                try:
+                    from pypdf import PdfReader
+                    for p in PdfReader(caminho).pages:
+                        texto += (p.extract_text() or "") + "\n"
+                except ImportError:
+                    pass
+        elif ext in {".png",".jpg",".jpeg",".webp",".bmp"}:
+            try:
+                import pytesseract
+                from PIL import Image, ImageEnhance
+                _configurar_tesseract_ocr()
+                img = Image.open(caminho).convert("L")
+                img = ImageEnhance.Contrast(img).enhance(2.0)
+                texto = pytesseract.image_to_string(img, config="--psm 6")
+            except ImportError:
+                pass
+    except Exception:
+        pass
+    return texto
+
+
+def _identificar_ticker_do_conteudo(texto):
+    """
+    Lê o conteúdo de um PDF/imagem e tenta identificar o ticker e nome
+    da empresa a partir do texto extraído.
+
+    Procura padrões comuns do stockanalysis.com e outros sites financeiros.
+    Devolve (ticker, nome) ou (None, None) se não encontrar.
+    """
+    import re
+    ticker, nome = None, None
+
+    # Padrão 1: "Nome da Empresa (NYSE:NVO)" ou "Nome (NVO)"
+    m = re.search(
+        r"([A-Z][A-Za-z\s&/,.'-]+(?:A/S|Inc|Corp|Ltd|PLC|SA|AG|SE|AS)?)"
+        r"\s*\((?:[A-Z]{2,6}:)?([A-Z]{1,6})\)",
+        texto
+    )
+    if m:
+        nome   = m.group(1).strip()
+        ticker = m.group(2).strip()
+
+    # Padrão 2: "NYSE: NVO" / "CPH:PNDORA" / "NASDAQ: MSFT"
+    if not ticker:
+        m = re.search(
+            r"(?:NYSE|NASDAQ|CPH|XETR|LSE|EURONEXT)\s*[:\-]\s*([A-Z]{1,6})",
+            texto
+        )
+        if m: ticker = m.group(1).strip()
+
+    # Padrão 3: "Ticker Symbol  NVO" (stockanalysis.com profile)
+    if not ticker:
+        m = re.search(r"Ticker Symbol\s+([A-Z]{1,6})", texto)
+        if m: ticker = m.group(1).strip()
+
+    # Padrão 4: nome da empresa no topo (primeira linha não vazia)
+    if not nome and ticker:
+        linhas = [l.strip() for l in texto.split("\n") if l.strip()]
+        if linhas:
+            nome = linhas[0][:60]
+
+    return ticker, nome
+
+
+def listar_empresas_em_pasta():
+    """
+    Varre DadosEmpresasBrutos e agrupa ficheiros por empresa.
+
+    Prioridade de identificação:
+      1. Subpastas com nome do ticker  → DadosEmpresasBrutos/NVO/
+      2. Prefixo no nome do ficheiro   → NVO_ratios.pdf
+      3. Conteúdo do ficheiro          → lê o PDF/imagem e extrai o ticker
+
+    Ficheiros da mesma empresa (mesmo ticker) são agrupados juntos,
+    independentemente do nome do ficheiro.
+    """
+    if not os.path.isdir(PASTA_DADOS):
+        return []
+
+    empresas = {}   # ticker → {"ticker", "nome", "ficheiros", "fonte"}
+
+    # --- Estrutura A: subpastas ---
+    for item in sorted(os.listdir(PASTA_DADOS)):
+        caminho_item = os.path.join(PASTA_DADOS, item)
+        if not os.path.isdir(caminho_item): continue
+        ticker = item.upper()
+        ficheiros = [
+            os.path.join(caminho_item, f)
+            for f in sorted(os.listdir(caminho_item))
+            if os.path.splitext(f)[1].lower() in EXTS_SUPORTADAS
+        ]
+        if ficheiros:
+            empresas[ticker] = {
+                "ticker": ticker, "nome": ticker,
+                "ficheiros": ficheiros, "fonte": "subpasta"
+            }
+
+    # --- Estrutura B e C: ficheiros na raiz ---
+    ficheiros_raiz = [
+        os.path.join(PASTA_DADOS, f)
+        for f in sorted(os.listdir(PASTA_DADOS))
+        if os.path.isfile(os.path.join(PASTA_DADOS, f))
+        and os.path.splitext(f)[1].lower() in EXTS_SUPORTADAS
+    ]
+
+    for caminho_f in ficheiros_raiz:
+        nome_f = os.path.basename(caminho_f)
+        ext    = os.path.splitext(nome_f)[1].lower()
+
+        # Tentar pelo nome primeiro (prefixo antes de _ ou -)
+        # Ignorar se o prefixo parece um GUID (comprimento > 10 ou tem só hex)
+        import re as _re
+        nome_sem_ext = os.path.splitext(nome_f)[0]
+
+        ticker_encontrado = None
+        nome_encontrado   = None
+
+        # --- Estratégia 1: ticker no nome do ficheiro ---
+        # Procurar padrões como: quote-cph-PNDORA, quote-NVO, -NVO-, _NVO_
+        # Tickers: 1-6 letras maiúsculas, opcionalmente precedidas de exchange
+
+        # Padrão A: stockanalysis.com usa "quote-EXCHANGE-TICKER" ou "quote-TICKER"
+        # Ex: quote-cph-PNDORA, quote-NVO, quote-nyse-NVO
+        m = _re.search(r"quote-(?:[a-z]{2,6}-)?([A-Za-z]{1,6})", nome_sem_ext)
+        if m:
+            candidato = m.group(1).upper()
+            nao_tickers = {"FINANCIALS","INCOME","BALANCE","CASH","RATIOS",
+                           "STATS","QUOTE","STOCKANALYSIS","SCREENCAPTURE"}
+            if candidato not in nao_tickers:
+                ticker_encontrado = candidato
+
+        # Padrão B: ticker no início do nome (ex: nvo1, nvo2, NVO_ratios, PNDORA_cashflow)
+        # Apanha: prefixo de letras antes de dígitos ou separadores
+        if not ticker_encontrado:
+            m_prefixo = _re.match(r"^([A-Za-z]{2,6})(?:\d|[-_ ]|$)", nome_sem_ext)
+            if m_prefixo:
+                candidato = m_prefixo.group(1).upper()
+                palavras_excluir = {
+                    "PDF","PNG","JPG","IMG","DOC","TTM","FY","YOY","EPS",
+                    "PE","PB","ROE","ROA","FCF","ETF","SXR","DKK","USD",
+                    "CPH","NYSE","AM","PM","CET","EDT","SCREEN","CAPTURE",
+                }
+                if candidato not in palavras_excluir:
+                    ticker_encontrado = candidato
+
+        # Padrão C: ticker entre separadores (ex: _NVO_, -NVO-)
+        if not ticker_encontrado:
+            partes = _re.split(r"[-_]", nome_sem_ext)
+            for parte in partes:
+                if _re.match(r"^[A-Z]{2,6}$", parte.upper()) and 2 <= len(parte) <= 6:
+                    palavras_excluir = {
+                        "PDF","PNG","JPG","IMG","DOC","TTM","FY","YOY","EPS",
+                        "PE","PB","ROE","ROA","FCF","ETF","SXR","DKK","USD",
+                        "CPH","NYSE","AM","PM","CET","EDT",
+                    }
+                    if parte.upper() not in palavras_excluir:
+                        ticker_encontrado = parte.upper()
+                        break
+
+        # --- Estratégia 2: GUID real (só hex, 8+ chars) → ler conteúdo ---
+        eh_guid_real = bool(_re.match(
+            r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            nome_sem_ext, _re.IGNORECASE
+        ))
+
+        if not ticker_encontrado:
+            print(f"  [~] A identificar empresa em {nome_f}...")
+            texto = _ler_texto_ficheiro(caminho_f)
+            if texto:
+                ticker_encontrado, nome_encontrado = _identificar_ticker_do_conteudo(texto)
+
+        if not ticker_encontrado:
+            ticker_encontrado = f"SEM_TICKER_{len(empresas)}"
+
+        if ticker_encontrado not in empresas:
+            empresas[ticker_encontrado] = {
+                "ticker":    ticker_encontrado,
+                "nome":      nome_encontrado or ticker_encontrado,
+                "ficheiros": [],
+                "fonte":     "conteudo" if eh_guid_real else "nome"
+            }
+        elif nome_encontrado and empresas[ticker_encontrado]["nome"] == ticker_encontrado:
+            empresas[ticker_encontrado]["nome"] = nome_encontrado
+
+        empresas[ticker_encontrado]["ficheiros"].append(caminho_f)
+
+    return list(empresas.values())
+
+
+def extrair_ficheiros():
+    while True:
+        cab("EXTRAIR DE PDF / IMAGEM")
+
+        # Verificar se a pasta existe
+        if not os.path.isdir(PASTA_DADOS):
+            print(f"\n  Pasta '{PASTA_DADOS}' nao encontrada.")
+            print(f"  Cria a pasta em:")
+            print(f"  {os.path.abspath(PASTA_DADOS)}")
+            print()
+            print("  Estrutura recomendada:")
+            print(f"  {PASTA_DADOS}/")
+            print(f"    NVO/          <- subpasta com o ticker")
+            print(f"      ratios.pdf")
+            print(f"      cashflow.pdf")
+            print(f"      income.pdf")
+            print(f"    PNDORA/")
+            print(f"      ...")
+            print()
+            print("  Ou coloca os ficheiros directamente em DadosEmpresasBrutos/")
+            print("  com o ticker como prefixo do nome: NVO_ratios.pdf")
+            if input("\n  Criar a pasta agora? [s/n]: ").strip().lower() == "s":
+                os.makedirs(PASTA_DADOS)
+                # Criar subpasta de exemplo
+                os.makedirs(os.path.join(PASTA_DADOS, "EXEMPLO"), exist_ok=True)
+                print(f"  Pasta criada: {os.path.abspath(PASTA_DADOS)}")
+                print("  Coloca os teus PDFs/imagens e volta a esta opcao.")
+            pausa(); return
+
+        # Listar empresas disponíveis
+        empresas = listar_empresas_em_pasta()
+
+        if not empresas:
+            print(f"\n  Nenhum ficheiro encontrado em '{PASTA_DADOS}'.")
+            print(f"  Formatos suportados: PDF, PNG, JPG, JPEG, WEBP")
+            print()
+            print("  Estrutura esperada (escolhe uma):")
+            print(f"  A) {PASTA_DADOS}/NVO/ratios.pdf  (subpasta por ticker)")
+            print(f"  B) {PASTA_DADOS}/NVO_ratios.pdf  (ticker como prefixo)")
+            pausa(); return
+
+        print(f"\n  Empresas encontradas em '{PASTA_DADOS}':\n")
+        for i, emp in enumerate(empresas, 1):
+            n_fich = len(emp["ficheiros"])
+            fonte  = f"({emp['fonte']})"
+            print(f"    [{i}] {emp['ticker']:10s} — {n_fich} ficheiro(s)  {fonte}")
+            for f in emp["ficheiros"]:
+                print(f"         {os.path.basename(f)}")
+
+        print(f"\n    [0] Voltar")
+        print(f"    [T] Introduzir caminho manualmente")
+        sep("-")
+        entrada = input("  Escolhe empresa ou opcao: ").strip()
+
+        if entrada in ("0", "q"):
             return
 
-        print("\n  Empresas disponiveis:\n")
-        for i, item in enumerate(ficheiros, start=1):
-            tk   = f"[{item['ticker']}]" if item['ticker'] else "[---]"
-            data = f"  {item['data']}" if item['data'] else ""
-            vers = f" | {item['versoes']+1} versoes" if item['versoes'] > 0 else ""
-            print(f"    [{i}] {tk:8s} {item['nome'][:38]:38s}{data}{vers}")
-
-        print(f"\n    [0] Voltar ao menu")
-        print(f"    [E] Extrair nova empresa de PDF/imagem")
-        linha("-")
-
-        entrada = input("  Escolhe um numero (ou E para extrair): ").strip()
-
-        # Extrair nova empresa
-        if entrada.lower() == "e":
-            print("\n  Corre em separado: py extrair_financeiros.py")
-            print("  Depois volta aqui e o JSON aparece automaticamente.")
-            input("  Prima Enter para continuar...")
+        # Modo manual — introduzir caminhos um a um
+        if entrada.upper() == "T":
+            print("\n  Introduz os caminhos (linha em branco para terminar):\n")
+            caminhos = []
+            while True:
+                e = input(f"  Ficheiro {len(caminhos)+1}: ").strip()
+                if not e: break
+                if os.path.isfile(e):
+                    caminhos.append(e)
+                    print(f"  [OK] {os.path.basename(e)}")
+                else:
+                    print(f"  [ERRO] Nao encontrado: {e}")
+            if not caminhos:
+                print("  Nenhum ficheiro."); pausa(); continue
+            _processar_e_analisar(caminhos)
             continue
 
-        # Voltar ao menu
-        if entrada == "0" or entrada.lower() == "q":
-            return
-
-        # Validar que é um número dentro do intervalo
+        # Seleccionar empresa da lista
         try:
-            escolha = int(entrada)
-            if not (1 <= escolha <= len(ficheiros)):
+            idx = int(entrada)
+            if not (1 <= idx <= len(empresas)):
                 raise ValueError
         except ValueError:
-            print(f"\n  [ERRO] Escolhe um numero entre 0 e {len(ficheiros)}.")
-            input("  Prima Enter para tentar de novo...")
-            continue
+            print(f"  [ERRO] Opcao invalida."); pausa(); continue
 
-        caminho = ficheiros[escolha - 1]['caminho']
-
-        # Carregar e validar o JSON
-        try:
-            with open(caminho, "r", encoding="utf-8") as fh:
-                dados = _json.load(fh)
-
-            nome     = dados.get("nome", "Empresa sem nome")
-            metricas = dados.get("metricas", {})
-
-            # Verificar se todas as features estão presentes
-            features_em_falta = [f for f in FEATURE_NAMES if f not in metricas]
-            if features_em_falta:
-                print(f"\n  [AVISO] Features em falta: {features_em_falta}")
-                print("  Valores em falta serao substituidos por 0.")
-                input("\n  Prima Enter para continuar mesmo assim...")
-
-        except (_json.JSONDecodeError, KeyError) as e:
-            print(f"\n  [ERRO] JSON invalido: {e}")
-            input("\n  Prima Enter para tentar de novo...")
-            continue
-
-        # Correr o pipeline e mostrar resultado
-        resultado_ks = aplicar_kill_switches(metricas)
-        apresentar_resultado(nome, metricas, resultado_ks, modelo, scaler)
-
-        input("\n  Prima Enter para analisar outro ficheiro ou voltar ao menu...")
-        # Volta ao topo do while — mostra a lista novamente
+        emp = empresas[idx - 1]
+        print(f"\n  A processar {len(emp['ficheiros'])} ficheiro(s) de {emp['ticker']}...")
+        _processar_e_analisar(emp["ficheiros"])
 
 
-def opcao_estatisticas(modelo, X_test, y_test, accuracy):
+def _processar_e_analisar(caminhos):
+    """Chama o extractor e oferece análise imediata do resultado."""
+    try:
+        from extrair_financeiros import processar
+        cj = processar(caminhos, interactivo=True)
+        if cj:
+            print(f"\n  JSON guardado: {cj}")
+            if input("  Analisar agora? [s/n]: ").strip().lower() == "s":
+                with open(cj, encoding="utf-8") as f:
+                    d = json.load(f)
+                nome_e = d.get("nome", "Empresa")
+                mostrar_resultado(nome_e, d.get("metricas", {}))
+                _oferecer_valorizacao(nome_e)
+    except ImportError:
+        print("\n  [ERRO] extrair_financeiros.py nao encontrado.")
+    pausa()
+
+# =============================================================================
+# VALORIZAÇÃO (módulo de suporte pessoal)
+# =============================================================================
+
+def _oferecer_valorizacao(nome_empresa):
     """
-    Opção 3 do menu: mostra as estatísticas de desempenho do modelo.
-    Apresenta accuracy, número de iterações de treino e a matriz de confusão
-    de forma simplificada.
+    Após análise de qualidade, oferece calcular o preço justo.
+    Só faz sentido se a empresa passou os kill switches e foi classificada
+    como RAZOAVEL, MUITO_BOA ou EXCELENTE.
     """
-    limpar_ecra()
-    titulo("  ESTATISTICAS DO MODELO  ")
+    print()
+    resp = input("  Calcular Preco Justo e Margem de Seguranca? [s/n]: ").strip().lower()
+    if resp != "s":
+        return
+    try:
+        from valorizar import menu_valorizar
+        menu_valorizar(nome_empresa)
+    except ImportError:
+        print("  [ERRO] valorizar.py nao encontrado na pasta do projecto.")
+    except KeyboardInterrupt:
+        print("\n  Valorizacao cancelada.")
 
-    print(f"\n  Modelo        : MLP (Multilayer Perceptron)")
-    print(f"  Arquitectura  : 12 entradas -> (64, 32) ocultas -> 5 saidas")
+
+# =============================================================================
+# MENU 2 — GERIR DATASET
+# =============================================================================
+def menu_dataset():
+    while True:
+        cab("GERIR DATASET")
+        print(f"\n  Dataset actual: {len(E.df)} amostras\n")
+        print("  [1] Gerar novo dataset")
+        print("  [2] Ver estatisticas do dataset")
+        print("  [0] Voltar\n"); sep("-")
+        op = input("  Opcao: ").strip()
+        if op=="1": gerar_dataset()
+        elif op=="2": stats_dataset()
+        elif op=="0": return
+
+def gerar_dataset():
+    cab("GERAR DATASET")
+    print("\n  Gera 380 empresas sinteticas e re-treina o modelo.")
+    if input("\n  Confirmas? [s/n]: ").strip().lower()!="s": return
+    try:
+        import generate_dataset as gd, importlib; importlib.reload(gd)
+        df2,_,_ = gd.gerar_dataset_completo()
+        print("\n  A re-treinar o modelo...")
+        re_treinar(df2)
+        print(f"  Novo modelo | Accuracy: {E.accuracy:.2%}")
+    except Exception as ex: print(f"\n  [ERRO] {ex}")
+    pausa()
+
+def stats_dataset():
+    cab("ESTATISTICAS DO DATASET")
+    df = E.df
+    print(f"\n  Amostras : {len(df)}")
+    print(f"  Features : {len(FEATURE_NAMES)}")
+    print(f"  Classes  : {len(CLASS_NAMES)}\n")
+    print("  Distribuicao de classes:")
+    for i,cn in enumerate(CLASS_NAMES):
+        n   = len(df[df["quality_class"]==i])
+        pct = n/len(df)*100
+        bar = "#"*(n//4)
+        print(f"    {cn:12s}: {n:4d} ({pct:5.1f}%)  {bar}")
+    print(f"\n  {'Feature':25s} {'Min':>8} {'Media':>8} {'Max':>8}")
+    sep("-")
+    desc = df[FEATURE_NAMES].describe()
+    for ft in FEATURE_NAMES:
+        print(f"  {ft:25s} {desc.loc['min',ft]:8.2f} {desc.loc['mean',ft]:8.2f} {desc.loc['max',ft]:8.2f}")
+    pausa()
+
+# =============================================================================
+# MENU 3 — MODELOS DE ML
+# =============================================================================
+def menu_modelos():
+    while True:
+        cab("MODELOS DE ML")
+        print(f"\n  Modelo activo: MLP | Accuracy: {E.accuracy:.2%}\n")
+        print("  [1] Estatisticas do MLP")
+        print("  [2] Comparacao KNN vs MLP")
+        print("  [0] Voltar\n"); sep("-")
+        op = input("  Opcao: ").strip()
+        if op=="1": stats_mlp()
+        elif op=="2": knn_vs_mlp()
+        elif op=="0": return
+
+def stats_mlp():
+    cab("ESTATISTICAS DO MLP")
+    m = E.modelo
+    print(f"\n  Arquitectura  : 12 entradas -> (64,32) -> 5 saidas")
     print(f"  Activacao     : ReLU")
     print(f"  Optimizador   : Adam")
-    print(f"  Iteracoes     : {modelo.n_iter_}")
-    print(f"  Accuracy      : {accuracy:.2%} no conjunto de teste")
-    print(f"  Amostras teste: {len(y_test)}")
+    print(f"  Iteracoes     : {m.n_iter_}")
+    print(f"  Accuracy      : {E.accuracy:.2%}")
+    print(f"  Amostras teste: {len(E.y_test)}")
+    print("\n  MATRIZ DE CONFUSAO (linhas=real | colunas=prevista)\n")
+    cm = confusion_matrix(E.y_test, m.predict(E.X_test))
+    _cm(cm)
+    print("\n  Diagonal = classificacoes correctas.")
+    print("  Fora da diagonal = erros do modelo.")
+    pausa()
 
-    print("\n  MATRIZ DE CONFUSAO:")
-    print("  (linhas = classe real | colunas = classe prevista)\n")
+def knn_vs_mlp():
+    cab("KNN vs MLP")
+    print("\n  A treinar KNN com varios valores de k...\n")
+    X, y, _ = preparar_dados(E.df)
+    Xtr,Xte,ytr,yte = model_selection.train_test_split(X,y,test_size=0.20,random_state=42,stratify=y)
 
-    from sklearn.metrics import confusion_matrix
-    y_pred = modelo.predict(X_test)
-    cm     = confusion_matrix(y_test, y_pred)
+    res_knn = {}
+    for k in [1,3,5,7,9]:
+        knn = KNeighborsClassifier(n_neighbors=k,metric="minkowski",p=2)
+        knn.fit(Xtr,ytr)
+        yp  = knn.predict(Xte)
+        acc = accuracy_score(yte,yp)
+        res_knn[k] = {"yp":yp,"acc":acc}
+        print(f"  KNN k={k}: {acc:.2%}")
 
-    # Cabeçalho da matriz
-    cabecalho = "             " + "  ".join(f"{n[:5]:>5}" for n in CLASS_NAMES)
-    print(f"  {cabecalho}")
-    linha("-")
-    for i, linha_cm in enumerate(cm):
-        label = CLASS_NAMES[i][:8]
-        valores = "  ".join(f"{v:>5}" for v in linha_cm)
-        print(f"  {label:10s}  {valores}")
+    mk   = max(res_knn, key=lambda k: res_knn[k]["acc"])
+    best = res_knn[mk]
+    yp_mlp = E.modelo.predict(Xte)
+    acc_mlp = accuracy_score(yte, yp_mlp)
 
-    print("\n  INTERPRETACAO:")
-    print("  Os valores na diagonal sao classificacoes correctas.")
-    print("  Valores fora da diagonal sao erros do modelo.")
-    print(f"  Um modelo perfeito teria apenas valores na diagonal.")
+    print(f"\n  {'Modelo':<20} {'Accuracy':>10}  {'Erros':>6}")
+    sep("-")
+    ek = sum(best["yp"]!=yte); em = sum(yp_mlp!=yte)
+    print(f"  {'KNN (k='+str(mk)+')' :<20} {best['acc']:>10.2%}  {ek:>6}")
+    print(f"  {'MLP':<20} {acc_mlp:>10.2%}  {em:>6}")
+    venc = "MLP" if acc_mlp>=best["acc"] else f"KNN (k={mk})"
+    print(f"\n  Vencedor: {venc}")
 
-    input("\n  Prima Enter para voltar ao menu...")
+    ik = set(np.where(best["yp"]!=yte)[0])
+    im = set(np.where(yp_mlp!=yte)[0])
+    ambos = ik & im
+    print(f"\n  Erros partilhados: {len(ambos)}")
+    print(f"  So KNN erra      : {len(ik-im)}")
+    print(f"  So MLP erra      : {len(im-ik)}")
+    if ambos:
+        print(f"\n  Casos dificeis para ambos:")
+        print(f"  {'Real':12s}  {'KNN':12s}  {'MLP':12s}"); sep("-")
+        for i in sorted(ambos):
+            print(f"  {CLASS_NAMES[yte[i]]:12s}  {CLASS_NAMES[best['yp'][i]]:12s}  {CLASS_NAMES[yp_mlp[i]]:12s}")
 
+    print(f"\n  MATRIZ DE CONFUSAO — KNN (k={mk}):")
+    _cm(confusion_matrix(yte, best["yp"]))
+    print(f"\n  MATRIZ DE CONFUSAO — MLP:")
+    _cm(confusion_matrix(yte, yp_mlp))
+    print(f"""
+  CONCLUSAO:
+  KNN: intuitivo, bom com classes bem separadas, lento na previsao.
+  MLP: aprende relacoes nao-lineares, generaliza melhor com mais dados.
+  O {venc} e mais adequado para este dataset.
+  Com dados reais e ruidosos, o MLP tende a ser superior a longo prazo.
+    """)
+    pausa()
+
+def _cm(cm):
+    cab2 = "             "+"  ".join(f"{n[:5]:>5}" for n in CLASS_NAMES)
+    print(f"  {cab2}")
+    for i,row in enumerate(cm):
+        print(f"  {CLASS_NAMES[i][:8]:10s}  "+"  ".join(f"{v:>5}" for v in row))
+
+# =============================================================================
+# ARRANQUE
+# =============================================================================
+def re_treinar(df=None):
+    if df is None: df = carregar_dataset_mais_recente(pasta="datasets")
+    E.df = df
+    X,y,sc = preparar_dados(df)
+    Xtr,Xte,ytr,yte = model_selection.train_test_split(X,y,test_size=0.20,random_state=42,stratify=y)
+    mod = treinar_modelo(Xtr,ytr)
+    E.modelo=mod; E.scaler=sc; E.X_test=Xte; E.y_test=yte
+    E.accuracy = accuracy_score(yte, mod.predict(Xte))
+
+def arrancar():
+    os.system("cls" if os.name=="nt" else "clear")
+    tit("  QUALITY INVESTOR — A ARRANCAR  ")
+    print()
+    print("  [1/3] A carregar dataset...")
+    try:
+        df = carregar_dataset_mais_recente(pasta="datasets")
+    except FileNotFoundError:
+        print("  Dataset nao encontrado. A gerar automaticamente...")
+        import generate_dataset as gd
+        df,_,_ = gd.gerar_dataset_completo()
+    print(f"         {len(df)} amostras | {len(FEATURE_NAMES)} features")
+    print("  [2/3] A normalizar e dividir treino/teste...")
+    print("  [3/3] A treinar modelo MLP...")
+    re_treinar(df)
+    print(f"         Accuracy: {E.accuracy:.2%}")
+    print(); sep()
+    print("  Sistema pronto.".center(L)); sep()
+    pausa("\n  Prima Enter para entrar no menu...")
 
 # =============================================================================
 # MENU PRINCIPAL
 # =============================================================================
-
-def menu_principal(modelo, scaler, X_test, y_test, accuracy):
-    """
-    Loop principal da aplicação. Apresenta o menu e despacha para a função
-    correspondente à opção escolhida.
-    """
+def menu_principal():
     while True:
-        limpar_ecra()
-        titulo("  QUALITY INVESTOR — Apoio a Decisao  ")
+        os.system("cls" if os.name=="nt" else "clear")
+        tit("  QUALITY INVESTOR — Sistema de Investimento  ")
+        print(f"\n  Modelo MLP activo | Accuracy: {E.accuracy:.2%}\n")
+        print("  [1] Analisar empresa")
+        print("      Input manual, JSON existente ou extrair de PDF/imagem\n")
+        print("  [2] Gerir dataset")
+        print("      Gerar novo dataset ou ver estatisticas\n")
+        print("  [3] Modelos de ML")
+        print("      Estatisticas MLP e comparacao KNN vs MLP\n")
+        print("  [4] Sair\n"); sep("-")
+        op = input("  Opcao [1-4]: ").strip()
+        if op=="1": menu_analisar()
+        elif op=="2": menu_dataset()
+        elif op=="3": menu_modelos()
+        elif op=="4": os.system("cls" if os.name=="nt" else "clear"); print("\n  Quality Investor encerrado.\n"); sys.exit(0)
+        else: print("\n  [ERRO] Opcao invalida."); pausa()
 
-        print(f"\n  Modelo treinado | Accuracy: {accuracy:.2%}")
-        print()
-        print("  [1] Analisar empresa (input manual)")
-        print("  [2] Analisar empresa a partir de ficheiro JSON")
-        print("  [3] Ver estatisticas do modelo")
-        print("  [4] Sair")
-        print()
-        linha("-")
-
-        opcao = input("  Escolhe uma opcao [1-4]: ").strip()
-
-        if opcao == "1":
-            opcao_analisar_manual(modelo, scaler)
-        elif opcao == "2":
-            opcao_analisar_json(modelo, scaler)
-        elif opcao == "3":
-            opcao_estatisticas(modelo, X_test, y_test, accuracy)
-        elif opcao == "4":
-            limpar_ecra()
-            print("\n  Quality Investor encerrado.\n")
-            sys.exit(0)
-        else:
-            print("\n  [ERRO] Opcao invalida. Escolhe entre 1 e 4.")
-            input("  Prima Enter para continuar...")
-
-
-# =============================================================================
-# ARRANQUE DA APLICAÇÃO — treino automático ao iniciar
-# =============================================================================
-
-def arrancar():
-    """
-    Sequência de arranque:
-      1. Carregar dataset
-      2. Normalizar e dividir treino/teste
-      3. Treinar o modelo MLP
-      4. Avaliar o modelo
-      5. Lançar o menu interactivo
-    """
-    limpar_ecra()
-    titulo("  QUALITY INVESTOR — A ARRANCAR  ")
-    print()
-
-    # Carregar dataset
-    print("  [1/4] A carregar dataset...")
-    try:
-        df = carregar_dataset_mais_recente(pasta="datasets")
-    except FileNotFoundError as e:
-        print(f"\n  [ERRO] {e}")
-        print("  Corre primeiro: python generate_dataset.py")
-        sys.exit(1)
-    print(f"         {len(df)} amostras | {len(FEATURE_NAMES)} features | 5 classes")
-
-    # Preparar dados
-    print("  [2/4] A normalizar dados (StandardScaler)...")
-    X, y, scaler = preparar_dados(df)
-    X_train, X_test, y_train, y_test = model_selection.train_test_split(
-        X, y, test_size=0.20, random_state=42, stratify=y
-    )
-    print(f"         Treino: {len(X_train)} | Teste: {len(X_test)}")
-
-    # Treinar modelo
-    print("  [3/4] A treinar modelo MLP...")
-    modelo = treinar_modelo(X_train, y_train)
-
-    # Avaliar modelo
-    print("  [4/4] A avaliar modelo...")
-    from sklearn.metrics import accuracy_score
-    y_pred   = modelo.predict(X_test)
-    accuracy = accuracy_score(y_test, y_pred)
-    print(f"         Accuracy: {accuracy:.2%}")
-
-    print()
-    linha()
-    print("  Sistema pronto.".center(LARGURA))
-    linha()
-    input("\n  Prima Enter para entrar no menu...")
-
-    # Lançar o menu interactivo
-    menu_principal(modelo, scaler, X_test, y_test, accuracy)
-
-
-# =============================================================================
-# PONTO DE ENTRADA
-# =============================================================================
-
-if __name__ == "__main__":
+if __name__=="__main__":
     arrancar()
+    menu_principal()
