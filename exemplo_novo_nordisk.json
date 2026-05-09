@@ -1,0 +1,19 @@
+{
+  "nome": "Novo Nordisk A/S (NYSE:NVO)",
+  "_fonte": "stockanalysis.com — dados FY2025 (Dec 31, 2025)",
+  "_nota": "Dados extraídos dos PDFs do stockanalysis.com. Beta=0.35 visível na página Overview. ROE elevado (60.7%) reflexo de capital próprio comprimido por recompras + alavancagem. ROIC (21.82%) é o indicador mais fiável. Moat: Wide — patentes Ozempic/Wegovy, escala de produção GLP-1, pipeline exclusivo.",
+  "metricas": {
+    "pe_ratio": 14.06,
+    "roe": 60.7,
+    "roic": 21.82,
+    "net_margin": 33.14,
+    "debt_ebitda": 0.88,
+    "beta": 0.35,
+    "revenue_growth": 6.43,
+    "fcf_positive": 1,
+    "fco_negative_yrs": 0,
+    "shares_dilution": 0.0,
+    "moat_score": 2,
+    "goodwill_ratio": 3.66
+  }
+}
