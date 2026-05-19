@@ -1,15 +1,15 @@
 {
   "ticker": "NVO",
-  "nome": "Novo Nordisk A/S (NYSE:NVO)",
-  "data_extracao": "2026-05-09",
-  "fonte": "stockanalysis.com — FY2025 (Dec 31, 2025)",
-  "_ficheiros_fonte": [
+  "nome": "Novo Nordisk A/S",
+  "data_extracao": "2026-05-19",
+  "fonte": "stockanalysis.com",
+  "ficheiros_fonte": [
     "nvo1.pdf",
     "nvo2.pdf",
     "nvo3.pdf",
+    "nvo4 (2).pdf",
     "nvo4.pdf"
   ],
-  "_nota": "Beta=0.35 (OCR 'Bota 035'→0.35). Goodwill=3.55%: 19877/559221 (Balance Sheet manual). Moat Wide: patentes GLP-1, escala, pipeline.",
   "_confianca": {
     "pe_ratio": "auto",
     "roe": "auto",
@@ -24,41 +24,38 @@
     "goodwill_ratio": "manual",
     "moat_score": "manual"
   },
+  "_nota": "Campos com confianca='manual' devem ser verificados e preenchidos manualmente. moat_score: 0=Nenhum, 1=Narrow Moat, 2=Wide Moat.",
   "metricas": {
     "pe_ratio": 10.78,
     "roe": 61.42,
     "roic": 22.83,
-    "net_margin": 33.14,
-    "debt_ebitda": 0.88,
+    "net_margin": 37.2,
+    "debt_ebitda": 0.86,
     "beta": 0.35,
-    "revenue_growth": 6.43,
+    "revenue_growth": 8.13,
     "fcf_positive": 1,
     "fco_negative_yrs": 0,
-    "shares_dilution": 0.0,
-    "moat_score": 2,
-    "goodwill_ratio": 3.55
+    "shares_dilution": 0.2,
+    "goodwill_ratio": 0.0,
+    "moat_score": 2
   },
-  "valorizacao": {
-    "lpa": 23.06,
-    "vpa": 43.63,
-    "pl_medio_5a": 28.0,
-    "us10y": 4.3,
-    "tipo_empresa": "1",
-    "g_graham": 12.0,
-    "g_dcf": 10.0,
-    "fcf_share": 13.26,
-    "g_term": 2.5,
-    "div_anual": 11.7,
-    "g_div": 10.0,
-    "pl_sector": 25.0,
-    "preco_atual": 318.0
-  },
-  "historico": [],
-  "ultima_valorizacao": {
-    "data": "2026-05-09",
-    "preco_justo": 477.62,
-    "recomendacao": "COMPRAR JA",
-    "preco_alvo": 358.22,
-    "margem_pct": 33.4
-  }
+  "historico": [
+    {
+      "data_extracao": "2026-05-09",
+      "metricas": {
+        "pe_ratio": 10.78,
+        "roe": 61.42,
+        "roic": 22.83,
+        "net_margin": 33.14,
+        "debt_ebitda": 0.88,
+        "beta": 0.35,
+        "revenue_growth": 6.43,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "moat_score": 2,
+        "goodwill_ratio": 3.55
+      }
+    }
+  ]
 }

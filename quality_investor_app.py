@@ -124,7 +124,7 @@ def mostrar_resultado(nome, metricas):
     print(f"  Limite posicao: {d['limite_posicao']} do portfolio")
     print(f"  Justificacao  : {d['justificacao']}")
     if d["accao"]=="COMPRAR":
-        print("\n  LEMBRETE: Comprar apenas se Preco <= 75% do Preco Justo.")
+        print("\n  Para calcular o Preco Justo: menu [4] -> Valorizar empresa.")
     sep()
 
 # =============================================================================
@@ -172,7 +172,6 @@ def analisar_manual():
     for c in CAMPOS: print(f"  {c['l']:42s}: {m[c['k']]}")
     pausa("\n  Prima Enter para analisar...")
     mostrar_resultado(nome, m)
-    _oferecer_valorizacao(nome)
     pausa()
 
 def analisar_json():
@@ -201,7 +200,6 @@ def analisar_json():
             with open(js[idx-1]["c"],encoding="utf-8") as f: d=json.load(f)
             nome_e = d.get("nome","Empresa")
             mostrar_resultado(nome_e, d.get("metricas",{}))
-            _oferecer_valorizacao(nome_e)
         except Exception as ex:
             print(f"\n  [ERRO] {ex}")
         pausa("\n  Prima Enter para analisar outro ou voltar...")
@@ -535,7 +533,6 @@ def _processar_e_analisar(caminhos):
                     d = json.load(f)
                 nome_e = d.get("nome", "Empresa")
                 mostrar_resultado(nome_e, d.get("metricas", {}))
-                _oferecer_valorizacao(nome_e)
     except ImportError:
         print("\n  [ERRO] extrair_financeiros.py nao encontrado.")
     pausa()
@@ -566,16 +563,18 @@ def _oferecer_valorizacao(nome_empresa):
 # =============================================================================
 # MENU 2 — GERIR DATASET
 # =============================================================================
-def menu_dataset():
+def menu_dataset_completo():
     while True:
-        cab("GERIR DATASET")
+        cab("DATASET")
         print(f"\n  Dataset actual: {len(E.df)} amostras\n")
         print("  [1] Gerar novo dataset")
-        print("  [2] Ver estatisticas do dataset")
+        print("  [2] Analise de qualidade (distribuicao, outliers, correlacoes)")
+        print("  [3] Data augmentation (Gaussian Noise, Jitter, Mixup)")
         print("  [0] Voltar\n"); sep("-")
         op = input("  Opcao: ").strip()
         if op=="1": gerar_dataset()
-        elif op=="2": stats_dataset()
+        elif op=="2": analise_qualidade()
+        elif op=="3": data_augmentation()
         elif op=="0": return
 
 def gerar_dataset():
@@ -613,16 +612,18 @@ def stats_dataset():
 # =============================================================================
 # MENU 3 — MODELOS DE ML
 # =============================================================================
-def menu_modelos():
+def menu_modelos_completo():
     while True:
         cab("MODELOS DE ML")
         print(f"\n  Modelo activo: MLP | Accuracy: {E.accuracy:.2%}\n")
-        print("  [1] Estatisticas do MLP")
-        print("  [2] Comparacao KNN vs MLP")
+        print("  [1] Estatisticas do MLP (arquitectura, accuracy, matriz confusao)")
+        print("  [2] Comparacao KNN vs MLP (mesmo dataset, mesmos conjuntos)")
+        print("  [3] KNN — metricas de distancia (Euclidiana, Manhattan, Chebyshev)")
         print("  [0] Voltar\n"); sep("-")
         op = input("  Opcao: ").strip()
         if op=="1": stats_mlp()
         elif op=="2": knn_vs_mlp()
+        elif op=="3": knn_distancias_rapido()
         elif op=="0": return
 
 def stats_mlp():
@@ -700,6 +701,139 @@ def _cm(cm):
     for i,row in enumerate(cm):
         print(f"  {CLASS_NAMES[i][:8]:10s}  "+"  ".join(f"{v:>5}" for v in row))
 
+
+# =============================================================================
+# MENU 4 — EXTRAS (fora do âmbito da UC)
+# =============================================================================
+
+def menu_extras():
+    while True:
+        cab("EXTRAS — fora do ambito da UC")
+        print()
+        print("  Estas funcionalidades nao fazem parte do programa de IIA.")
+        print("  Sao ferramentas pessoais de apoio ao investimento.\n")
+        print("  [1] Valorizar empresa (Graham, DCF, DDM, margem de seguranca)")
+        print("  [2] Extrair dados de PDF ou imagem (OCR)")
+        print("  [0] Voltar\n"); sep("-")
+        op = input("  Opcao: ").strip()
+        if op=="1": _valorizar_do_menu()
+        elif op=="2": extrair_ficheiros()
+        elif op=="0": return
+
+def _valorizar_do_menu():
+    """Valorizar uma empresa seleccionando primeiro o JSON."""
+    cab("VALORIZAR EMPRESA")
+    js = listar_jsons()
+    if not js:
+        print("\n  Nenhuma empresa carregada. Analisa primeiro na opcao [1].")
+        pausa(); return
+    print("\n  Selecciona a empresa a valorizar:\n")
+    for i,item in enumerate(js,1):
+        tk = f"[{item['tk']}]" if item['tk'] else "[---]"
+        print(f"    [{i}] {tk:8s} {item['nm'][:40]}")
+    print(f"\n    [0] Voltar"); sep("-")
+    e = input("  Escolhe: ").strip()
+    if e in("0","q"): return
+    try:
+        idx = int(e)
+        if not (1<=idx<=len(js)): raise ValueError
+    except ValueError:
+        print("  [ERRO] Opcao invalida."); pausa(); return
+    try:
+        with open(js[idx-1]["c"], encoding="utf-8") as f:
+            d = json.load(f)
+        from valorizar import menu_valorizar
+        menu_valorizar(d.get("nome","Empresa"))
+    except ImportError:
+        print("  [ERRO] valorizar.py nao encontrado.")
+    except KeyboardInterrupt:
+        print("\n  Cancelado.")
+    pausa()
+
+
+# =============================================================================
+# FUNÇÕES DE ANÁLISE DE DATASET E AUGMENTATION (chamadas pelo menu [3])
+# =============================================================================
+
+def analise_qualidade():
+    """Corre o script de análise de qualidade do dataset."""
+    cab("ANALISE DE QUALIDADE DO DATASET")
+    print()
+    print("  A correr quality_dataset_analysis.py...")
+    print("  (prima Ctrl+C para interromper)\n")
+    sep("-")
+    try:
+        import quality_dataset_analysis  # importar e correr
+    except KeyboardInterrupt:
+        print("\n  Interrompido.")
+    except Exception as ex:
+        print(f"\n  [ERRO] {ex}")
+        print("  Verifica se quality_dataset_analysis.py esta na pasta.")
+    pausa()
+
+
+def data_augmentation():
+    """Corre o script de data augmentation."""
+    cab("DATA AUGMENTATION")
+    print()
+    print("  A correr quality_dataset_augmentation.py...")
+    print("  Gera variacoes realistas das amostras existentes.")
+    print("  (prima Ctrl+C para interromper)\n")
+    sep("-")
+    try:
+        import quality_dataset_augmentation
+    except KeyboardInterrupt:
+        print("\n  Interrompido.")
+    except Exception as ex:
+        print(f"\n  [ERRO] {ex}")
+        print("  Verifica se quality_dataset_augmentation.py esta na pasta.")
+    pausa()
+
+
+def knn_distancias_rapido():
+    """Resumo das métricas de distância KNN sem correr o script completo."""
+    cab("KNN — METRICAS DE DISTANCIA")
+    print()
+    print("  A comparar metricas de distancia no conjunto de teste actual...\n")
+    from sklearn.neighbors import KNeighborsClassifier
+    from sklearn.metrics   import accuracy_score
+    from sklearn           import model_selection
+
+    X,y,sc2 = preparar_dados(E.df)
+    Xtr,Xte,ytr,yte = model_selection.train_test_split(
+        X,y,test_size=0.20,random_state=42,stratify=y)
+
+    configs = [
+        ("Euclidiana k=1",  1, "minkowski", 2, "uniform"),
+        ("Euclidiana k=3",  3, "minkowski", 2, "uniform"),
+        ("Euclidiana k=5",  5, "minkowski", 2, "uniform"),
+        ("Manhattan  k=5",  5, "minkowski", 1, "uniform"),
+        ("Chebyshev  k=5",  5, "chebyshev", 2, "uniform"),
+        ("Eucl. Weighted k=5", 5, "minkowski", 2, "distance"),
+    ]
+
+    print(f"  {'Configuracao':25s} {'Accuracy':>10}  {'Erros':>6}")
+    sep("-")
+    melhor_acc = 0
+    melhor_nome = ""
+    for nome, k, metric, p, weights in configs:
+        params = {"n_neighbors":k,"metric":metric,"weights":weights,"algorithm":"auto"}
+        if metric == "minkowski": params["p"] = p
+        knn = KNeighborsClassifier(**params)
+        knn.fit(Xtr,ytr)
+        yp  = knn.predict(Xte)
+        acc = accuracy_score(yte,yp)
+        err = sum(yp!=yte)
+        print(f"  {nome:25s} {acc:10.2%}  {err:6d}")
+        if acc > melhor_acc:
+            melhor_acc = acc; melhor_nome = nome
+
+    print()
+    print(f"  Melhor: {melhor_nome} ({melhor_acc:.2%})")
+    print()
+    print("  Para analise completa: py quality_knn_distancias.py")
+    pausa()
+
 # =============================================================================
 # ARRANQUE
 # =============================================================================
@@ -738,20 +872,24 @@ def arrancar():
 def menu_principal():
     while True:
         os.system("cls" if os.name=="nt" else "clear")
-        tit("  QUALITY INVESTOR — Sistema de Investimento  ")
+        tit("  QUALITY INVESTOR — Sistema de Apoio a Decisao  ")
         print(f"\n  Modelo MLP activo | Accuracy: {E.accuracy:.2%}\n")
-        print("  [1] Analisar empresa")
-        print("      Input manual, JSON existente ou extrair de PDF/imagem\n")
-        print("  [2] Gerir dataset")
-        print("      Gerar novo dataset ou ver estatisticas\n")
-        print("  [3] Modelos de ML")
-        print("      Estatisticas MLP e comparacao KNN vs MLP\n")
-        print("  [4] Sair\n"); sep("-")
-        op = input("  Opcao [1-4]: ").strip()
+        print("  --- MODELOS DE MACHINE LEARNING ---")
+        print("  [1] Analisar empresa (classificacao ML)")
+        print("      Kill switches + KNN/MLP + decisao final\n")
+        print("  [2] Modelos de ML")
+        print("      Estatisticas MLP | Comparacao KNN vs MLP | Distancias\n")
+        print("  [3] Dataset")
+        print("      Gerar | Analise de qualidade | Data augmentation\n")
+        print("  [4] Extras (fora do ambito da UC)")
+        print("      Valorizar empresa | Extrair dados de PDF/imagem\n")
+        print("  [5] Sair\n"); sep("-")
+        op = input("  Opcao [1-5]: ").strip()
         if op=="1": menu_analisar()
-        elif op=="2": menu_dataset()
-        elif op=="3": menu_modelos()
-        elif op=="4": os.system("cls" if os.name=="nt" else "clear"); print("\n  Quality Investor encerrado.\n"); sys.exit(0)
+        elif op=="2": menu_modelos_completo()
+        elif op=="3": menu_dataset_completo()
+        elif op=="4": menu_extras()
+        elif op=="5": os.system("cls" if os.name=="nt" else "clear"); print("\n  Quality Investor encerrado.\n"); sys.exit(0)
         else: print("\n  [ERRO] Opcao invalida."); pausa()
 
 if __name__=="__main__":

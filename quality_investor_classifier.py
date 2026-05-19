@@ -156,16 +156,26 @@ def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
 def carregar_dataset_mais_recente(pasta="datasets"):
     """
     Carrega o CSV de dataset mais recente da pasta indicada.
-    Se existirem vários ficheiros, usa o mais recente (por nome — o timestamp
-    no nome garante a ordenação correcta).
+
+    Ignora deliberadamente datasets aumentados (augmented) —
+    esses são criados pelo quality_dataset_augmentation.py para
+    análise comparativa, mas o sistema usa sempre o dataset base
+    gerado por generate_dataset.py para garantir reprodutibilidade
+    e consistência entre sessões.
+
+    Se existirem vários ficheiros base, usa o mais recente (por nome —
+    o timestamp no nome garante a ordenação correcta).
     """
-    ficheiros = sorted(glob.glob(os.path.join(pasta, "quality_dataset_*.csv")))
+    # Apanhar só datasets base — excluir ficheiros augmented
+    todos    = sorted(glob.glob(os.path.join(pasta, "quality_dataset_*.csv")))
+    ficheiros = [f for f in todos if "augmented" not in os.path.basename(f)]
+
     if not ficheiros:
         raise FileNotFoundError(
-            f"Nenhum dataset encontrado em '{pasta}/'. "
+            f"Nenhum dataset base encontrado em '{pasta}/'. "
             "Corre primeiro: python generate_dataset.py"
         )
-    caminho = ficheiros[-1]  # o mais recente
+    caminho = ficheiros[-1]  # o mais recente dos datasets base
     print(f"Dataset carregado: {caminho}")
     return pd.read_csv(caminho)
 
@@ -203,7 +213,7 @@ def treinar_modelo(X_train, y_train):
 
     ARQUITECTURA DO MLP:
       - Camada de entrada: 12 neurónios (um por feature)
-      - Camadas ocultas: (64, 32) — duas camadas com 64 e 32 neurónios
+      - Camadas ocultas: (128, 64, 32) — três camadas com 128, 64 e 32 neurónios
       - Camada de saída: 5 neurónios (um por classe)
       - Função de activação: ReLU (Rectified Linear Unit)
       - Optimizador: Adam (adaptativo, robusto para problemas de classificação)
@@ -215,13 +225,13 @@ def treinar_modelo(X_train, y_train):
       O KNN é mais simples mas menos expressivo para este problema.
     """
     modelo = MLPClassifier(
-        hidden_layer_sizes=(64, 32),  # duas camadas ocultas: 64 e 32 neurónios
-        activation="relu",            # ReLU: f(x) = max(0, x) — evita vanishing gradient
-        solver="adam",                # optimizador adaptativo
-        max_iter=1000,                # máximo de épocas de treino
-        random_state=42,              # semente para reprodutibilidade
-        early_stopping=True,          # para o treino se o validation loss não melhorar
-        n_iter_no_change=20,          # paciência: 20 épocas sem melhoria = parar
+        hidden_layer_sizes=(128, 64, 32),  # três camadas ocultas: 128, 64 e 32 neurónios
+        activation="relu",                  # ReLU: f(x) = max(0, x) — evita vanishing gradient
+        solver="adam",                      # optimizador adaptativo
+        max_iter=2000,                      # máximo de épocas de treino
+        random_state=42,                    # semente para reprodutibilidade
+        early_stopping=True,                # para o treino se o validation loss não melhorar
+        n_iter_no_change=30,                # paciência: 30 épocas sem melhoria = parar
         verbose=False,
     )
 
