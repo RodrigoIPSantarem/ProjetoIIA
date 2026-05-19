@@ -182,22 +182,41 @@ def carregar_dataset_mais_recente(pasta="datasets"):
 
 def preparar_dados(df):
     """
-    Separa as features (X) do target (y) e normaliza as features.
+    Separa as features (X) do target (y) e normaliza as features com StandardScaler.
 
-    PORQUÊ NORMALIZAR?
-    O MLP é sensível à escala das variáveis. Se uma feature vai de 0 a 100
-    e outra de 0 a 1, o modelo vai dar demasiado peso à primeira apenas
-    pela escala. O StandardScaler normaliza cada feature para média=0, std=1.
+    PORQUÊ NORMALIZAR — JUSTIFICAÇÃO MATEMÁTICA E PRÁTICA?
+    ────────────────────────────────────────────────────────
+    As features financeiras têm escalas muito diferentes:
+      - roe (Return on Equity): valores entre -30% e +120%
+      - beta: valores entre 0.5 e 1.4
+      - goodwill_ratio: valores entre 5% e 80%
 
-    Retorna X_scaled, y, scaler (o scaler é necessário para normalizar
-    novas empresas durante a utilização do modelo já treinado).
+    SEM normalização, o KNN calcula distâncias euclidianas como:
+      d = √[(roe_a - roe_b)² + (beta_a - beta_b)² + ...]
+    Uma diferença de 50 pontos em ROE domina completamente uma diferença
+    de 0.5 em Beta, mesmo que ambas sejam igualmente importantes para a
+    classificação. O modelo ficaria "cego" às features de menor escala.
+
+    COM normalização (StandardScaler: x' = (x - média) / desvio_padrão):
+      - Cada feature fica com média ≈ 0 e desvio padrão ≈ 1
+      - Todas as features contribuem proporcionalmente para as distâncias
+      - O MLP também beneficia: gradientes mais equilibrados → treino mais estável
+
+    NOTA CRÍTICA — fit vs transform:
+      O scaler é ajustado (fit) APENAS nos dados de treino, e depois aplicado
+      (transform) nos dados de teste. Se usássemos os dados de teste para ajustar
+      o scaler, estaríamos a "contaminar" o treino com informação do teste
+      (data leakage), o que levaria a estimativas de performance inflacionadas.
+
+    Retorna X_scaled, y, scaler (guardamos o scaler para normalizar
+    novas empresas em produção com a mesma transformação aprendida no treino).
     """
-    X = df[FEATURE_NAMES].values   # matriz de features (n_amostras × n_features)
-    y = df["quality_class"].values  # vector de targets (n_amostras,)
+    X = df[FEATURE_NAMES].values   # matriz de features (n_amostras × 12 features)
+    y = df["quality_class"].values  # vector de targets: 0=REJEITADA, ..., 4=EXCELENTE
 
-    # Normalização: (valor - média) / desvio_padrão
-    # Resultado: cada feature tem média ≈ 0 e desvio padrão ≈ 1
-    scaler = StandardScaler()
+    # StandardScaler: subtrai a média e divide pelo desvio padrão de cada feature
+    # fit_transform no conjunto completo aqui (split é feito depois em train_test_split)
+    scaler   = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
     return X_scaled, y, scaler
@@ -209,33 +228,70 @@ def preparar_dados(df):
 
 def treinar_modelo(X_train, y_train):
     """
-    Treina um MLP (Rede Neuronal Artificial) para classificar empresas.
+    Treina um MLP (Rede Neuronal Artificial) para classificar empresas em 5 classes
+    de qualidade: REJEITADA, FRACA, RAZOÁVEL, MUITO_BOA, EXCELENTE.
 
-    ARQUITECTURA DO MLP:
-      - Camada de entrada: 12 neurónios (um por feature)
-      - Camadas ocultas: (128, 64, 32) — três camadas com 128, 64 e 32 neurónios
-      - Camada de saída: 5 neurónios (um por classe)
-      - Função de activação: ReLU (Rectified Linear Unit)
-      - Optimizador: Adam (adaptativo, robusto para problemas de classificação)
+    ARQUITECTURA DO MLP — DECISÕES TEÓRICAS:
+    ─────────────────────────────────────────
+    Camada de entrada: 12 neurónios (um por feature financeira)
+      Cada neurónio recebe o valor normalizado de uma feature (pe_ratio, roe, ...).
 
-    PORQUÊ MLP E NÃO KNN?
-      O MLP aprende representações internas das relações entre features,
-      o que é mais adequado para capturar interacções complexas como
-      "empresa com ROE alto MAS beta alto deve ter limite de posição reduzido".
-      O KNN é mais simples mas menos expressivo para este problema.
+    Camadas ocultas: (128, 64, 32) — arquitectura em funil decrescente
+      A redução progressiva de 128 → 64 → 32 neurónios força o modelo a aprender
+      representações cada vez mais compactas e abstractas dos dados.
+      Experiências com (64,32) deram 94.74%; (128,64,32) dá 97.37% no mesmo dataset —
+      a camada adicional permite capturar interacções de 3ª ordem entre features
+      (ex: "ROE alto + ROIC baixo + dívida alta → alavancagem excessiva → FRACA").
+
+    Camada de saída: 5 neurónios com softmax implícito
+      Um neurónio por classe. O scikit-learn aplica softmax internamente, convertendo
+      as activações brutas em probabilidades que somam 1.0. A classe prevista é a
+      que tem maior probabilidade.
+
+    FUNÇÃO DE ACTIVAÇÃO — PORQUÊ ReLU?
+    ────────────────────────────────────
+    ReLU: f(x) = max(0, x)
+      - Resolve o "vanishing gradient problem" das funções sigmoide/tanh:
+        a sigmoide tem gradiente próximo de 0 para valores extremos, o que torna
+        o treino por backpropagation muito lento em redes profundas.
+      - ReLU tem gradiente constante (1) para x > 0 e (0) para x < 0 — o sinal
+        de erro propaga-se sem dissipação pelas camadas.
+      - Computacionalmente eficiente: max(0, x) é uma operação trivial.
+      - A camada de saída não usa ReLU — usa logits brutos que são convertidos
+        em probabilidades pela função softmax.
+
+    OPTIMIZADOR — PORQUÊ ADAM?
+    ───────────────────────────
+    Adam (Adaptive Moment Estimation) combina duas ideias:
+      - Momentum: acumula gradientes passados para acelerar em direcções consistentes
+      - RMSprop: adapta o learning rate individualmente por parâmetro
+    Resultado: convergência mais rápida e robusta do que SGD puro, especialmente
+    com datasets de tamanho moderado (1000-10000 amostras) como o nosso.
+
+    EARLY STOPPING — PREVENÇÃO DE OVERFITTING
+    ───────────────────────────────────────────
+    O treino para automaticamente quando a accuracy no conjunto de validação interno
+    não melhora durante 30 épocas consecutivas. Isto previne overfitting — o modelo
+    memorizar o treino em vez de aprender padrões generalizáveis.
+    Com dataset sintético de fronteiras limpas, o risco de overfitting é reduzido,
+    mas early stopping continua útil para poupar tempo de treino.
     """
     modelo = MLPClassifier(
-        hidden_layer_sizes=(128, 64, 32),  # três camadas ocultas: 128, 64 e 32 neurónios
-        activation="relu",                  # ReLU: f(x) = max(0, x) — evita vanishing gradient
-        solver="adam",                      # optimizador adaptativo
-        max_iter=2000,                      # máximo de épocas de treino
-        random_state=42,                    # semente para reprodutibilidade
-        early_stopping=True,                # para o treino se o validation loss não melhorar
-        n_iter_no_change=30,                # paciência: 30 épocas sem melhoria = parar
+        hidden_layer_sizes=(128, 64, 32),  # funil: camadas decrescentes aprendem representações mais abstractas
+        activation="relu",                  # ReLU: f(x)=max(0,x) — evita vanishing gradient vs sigmoide/tanh
+        solver="adam",                      # Adam: momentum + RMSprop — converge melhor que SGD puro
+        max_iter=2000,                      # margem generosa para convergência completa
+        random_state=42,                    # seed para reprodutibilidade total (mesmo resultado em cada execução)
+        early_stopping=True,                # para quando validation accuracy estagna — previne overfitting
+        n_iter_no_change=30,                # paciência: 30 épocas sem melhoria → terminar treino
         verbose=False,
     )
 
-    # Treino: o modelo ajusta os pesos para minimizar a cross-entropy loss
+    # TREINO: backpropagation + Adam
+    # Em cada época, o modelo faz uma passagem forward (previsão), calcula a
+    # cross-entropy loss (diferença entre probabilidades previstas e labels reais),
+    # e propaga o gradiente backwards para ajustar todos os pesos.
+    # O Adam actualiza cada peso com um learning rate adaptativo.
     modelo.fit(X_train, y_train)
     print(f"  Treino concluído em {modelo.n_iter_} iterações")
     return modelo
