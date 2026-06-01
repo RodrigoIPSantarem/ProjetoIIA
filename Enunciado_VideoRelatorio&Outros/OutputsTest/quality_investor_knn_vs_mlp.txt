@@ -1,0 +1,167 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\quality_investor_knn_vs_mlp.py 
+=================================================================
+  KNN vs MLP — Comparação de Modelos | Quality Investor
+  IIA — Rodrigo Silva (240000762) | Guilherme Caçador (240000675)
+=================================================================
+
+[STAGE 0] A carregar o dataset...
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+  1500 amostras | 12 features | 5 classes
+  Features: ['pe_ratio', 'roe', 'roic', 'net_margin', 'debt_ebitda', 'beta', 'revenue_growth', 'fcf_positive', 'fco_negative_yrs', 'shares_dilution', 'moat_score', 'goodwill_ratio']
+
+  Distribuição de classes:
+    0 REJEITADA   :  474  ######################################################################################################################
+    1 FRACA       :  316  ###############################################################################
+    2 RAZOAVEL    :  316  ###############################################################################
+    3 MUITO_BOA   :  237  ###########################################################
+    4 EXCELENTE   :  157  #######################################
+
+[STAGE 1] A preparar dados...
+  Treino : 1200 amostras (80%)
+  Teste  : 300 amostras (20%)
+  Normalização: StandardScaler aplicado apenas ao treino
+
+  Distribuição no conjunto de TESTE (verificar estratificação):
+    REJEITADA   : 95
+    FRACA       : 63
+    RAZOAVEL    : 63
+    MUITO_BOA   : 48
+    EXCELENTE   : 31
+
+[STAGE 2] A treinar KNN com diferentes valores de k...
+  O KNN classifica uma amostra pela classe maioritária dos seus
+  k vizinhos mais próximos (distância Euclidiana no espaço de features).
+
+  KNN (k=1): accuracy = 99.33%
+  KNN (k=3): accuracy = 99.33%
+  KNN (k=5): accuracy = 99.00%
+  KNN (k=7): accuracy = 99.00%
+  KNN (k=9): accuracy = 99.00%
+
+  Melhor k: 1 (accuracy = 99.33%)
+
+[STAGE 3] A treinar MLP (Rede Neuronal Artificial)...
+  Arquitectura: 12 entradas → (64, 32) ocultas → 5 saídas
+  Activação: ReLU | Optimizador: Adam | Early stopping: activo
+
+  MLP treinado em 38 iterações
+  MLP accuracy = 99.33%
+
+[STAGE 4] Avaliação detalhada dos modelos
+=================================================================
+
+============================== KNN (k=1) ==============================
+
+  Accuracy (KNN k=1): 99.33%
+
+  Relatório de Classificação (KNN k=1):
+              precision    recall  f1-score   support
+
+   REJEITADA       1.00      0.98      0.99        95
+       FRACA       0.98      1.00      0.99        63
+    RAZOAVEL       0.98      1.00      0.99        63
+   MUITO_BOA       1.00      1.00      1.00        48
+   EXCELENTE       1.00      1.00      1.00        31
+
+    accuracy                           0.99       300
+   macro avg       0.99      1.00      0.99       300
+weighted avg       0.99      0.99      0.99       300
+
+
+  Matriz de Confusão — KNN k=1:
+  (linhas = classe real | colunas = classe prevista)
+
+               REJEI  FRACA  RAZOA  MUITO  EXCEL
+  -----------------------------------------------------------------
+  REJEITAD       93      1      1      0      0
+  FRACA           0     63      0      0      0
+  RAZOAVEL        0      0     63      0      0
+  MUITO_BO        0      0      0     48      0
+  EXCELENT        0      0      0      0     31
+
+============================== MLP ===================================
+
+  Accuracy (MLP): 99.33%
+
+  Relatório de Classificação (MLP):
+              precision    recall  f1-score   support
+
+   REJEITADA       1.00      0.99      0.99        95
+       FRACA       0.98      1.00      0.99        63
+    RAZOAVEL       1.00      1.00      1.00        63
+   MUITO_BOA       0.98      1.00      0.99        48
+   EXCELENTE       1.00      0.97      0.98        31
+
+    accuracy                           0.99       300
+   macro avg       0.99      0.99      0.99       300
+weighted avg       0.99      0.99      0.99       300
+
+
+  Matriz de Confusão — MLP:
+  (linhas = classe real | colunas = classe prevista)
+
+               REJEI  FRACA  RAZOA  MUITO  EXCEL
+  -----------------------------------------------------------------
+  REJEITAD       94      1      0      0      0
+  FRACA           0     63      0      0      0
+  RAZOAVEL        0      0     63      0      0
+  MUITO_BO        0      0      0     48      0
+  EXCELENT        0      0      0      1     30
+
+[STAGE 5] Análise de erros — onde cada modelo falha
+-----------------------------------------------------------------
+
+  Total de erros KNN (k=1): 2
+  Total de erros MLP             : 2
+  Erros partilhados (ambos erram): 1
+  Só KNN erra (MLP acerta)       : 1
+  Só MLP erra (KNN acerta)       : 1
+
+  Amostras difíceis para ambos os modelos:
+  Classe Real   KNN previu    MLP previu
+  ----------------------------------------
+  REJEITADA     FRACA         FRACA
+
+[STAGE 6] Conclusão Comparativa
+=================================================================
+
+  RESUMO DE DESEMPENHO:
+  Modelo                 Accuracy   Erros
+  ----------------------------------------
+  KNN (k=1)                99.33%       2
+  MLP                      99.33%       2
+
+  Modelo vencedor neste dataset: MLP
+  Diferença de accuracy: 0.00%
+
+  ANÁLISE:
+
+  KNN — K-Nearest Neighbors:
+    + Simples e intuitivo: "empresas semelhantes têm a mesma qualidade"
+    + Não faz suposições sobre a distribuição dos dados
+    + Bom com datasets pequenos e bem separados
+    - Lento na previsão (compara com todos os exemplos de treino)
+    - Sensível a features irrelevantes e escalas diferentes
+    - Por isso normalizamos com StandardScaler antes de usar KNN
+
+  MLP — Multilayer Perceptron:
+    + Aprende relações não-lineares entre as métricas financeiras
+    + Ex: "ROE alto + Beta alto → limite de posição reduzido"
+          não é uma relação linear — o MLP captura-a melhor
+    + Mais rápido na previsão após treino
+    - Requer mais dados para treinar bem
+    - Menos interpretável (caixa negra)
+    - Mais hiperparâmetros para ajustar
+
+  CONCLUSÃO PARA ESTE PROBLEMA:
+    O MLP apresenta melhor desempenho neste dataset.
+    As métricas financeiras têm relações não-lineares complexas
+    (ex: um ROE de 100% pode ser excelente OU sinal de alavancagem
+    excessiva, dependendo do ROIC e Debt/EBITDA). O MLP captura
+    estas interacções melhor do que o KNN, que apenas olha para
+    a distância geométrica no espaço de features.
+
+=================================================================
+quality_investor_knn_vs_mlp.py END.
+
+Process finished with exit code 0

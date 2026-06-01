@@ -1,23 +1,23 @@
 # quality_knn_distancias.py
-# =============================================================================
+
 # IIA — Trabalho Prático
 # KNN — Comparação de Métricas de Distância e Hiperparâmetros
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
-# OBJECTIVO:
+# OBJETIVO:
 #   Estudar o impacto das métricas de distância no KNN.
 #   O programa da UC menciona explicitamente "Medidas de distância" —
-#   este ficheiro demonstra como a escolha da métrica afecta o resultado.
+#   este ficheiro demonstra como a escolha da métrica afeta o resultado.
 #
 # MÉTRICAS DE DISTÂNCIA ESTUDADAS:
 #
-#   1. Euclidiana (Minkowski p=2) — distância em linha recta
+#   1. Euclidiana (Minkowski p=2) — distância em linha reta
 #      d(a,b) = √Σ(aᵢ - bᵢ)²
 #      Sensível a outliers em features individuais.
 #
 #   2. Manhattan (Minkowski p=1) — soma das diferenças absolutas
 #      d(a,b) = Σ|aᵢ - bᵢ|
-#      Mais robusta a outliers; melhor quando as features têm direcções independentes.
+#      Mais robusta a outliers; melhor quando as features têm direções independentes.
 #
 #   3. Chebyshev (Minkowski p=∞) — máxima diferença numa dimensão
 #      d(a,b) = max|aᵢ - bᵢ|
@@ -40,7 +40,6 @@
 #   STAGE 5 — Grid search: k × métrica (tabela completa)
 #   STAGE 6 — Análise da curva k vs accuracy
 #   STAGE 7 — Conclusão comparativa
-# =============================================================================
 
 import numpy as np
 from sklearn.neighbors  import KNeighborsClassifier
@@ -58,9 +57,8 @@ SEP  = "=" * 65
 SEP2 = "-" * 65
 
 
-# =============================================================================
+
 # STAGE 0 — CARREGAR E PREPARAR DADOS
-# =============================================================================
 
 print(SEP)
 print("  KNN — MÉTRICAS DE DISTÂNCIA | Quality Investor")
@@ -78,9 +76,7 @@ print(f"  Treino: {len(X_train)} | Teste: {len(X_test)} | Features: {len(FEATURE
 print(f"  Normalização: StandardScaler aplicado (obrigatório antes do KNN)")
 
 
-# =============================================================================
 # FUNÇÃO AUXILIAR
-# =============================================================================
 
 def treinar_knn(k, metrica, pesos="uniform", p=2):
     """
@@ -106,9 +102,8 @@ def treinar_knn(k, metrica, pesos="uniform", p=2):
     return accuracy_score(y_test, y_pred), y_pred, knn
 
 
-# =============================================================================
+
 # STAGE 1 — KNN EUCLIDIANO (baseline)
-# =============================================================================
 
 print(f"\n[STAGE 1] KNN Euclidiano (Minkowski p=2) — baseline")
 print(SEP2)
@@ -130,9 +125,7 @@ print(f"\n  Classification Report (Euclidiano k=5):")
 print(classification_report(y_test, pred_e, target_names=CLASS_NAMES, zero_division=0))
 
 
-# =============================================================================
 # STAGE 2 — KNN MANHATTAN
-# =============================================================================
 
 print(f"\n[STAGE 2] KNN Manhattan (Minkowski p=1)")
 print(SEP2)
@@ -154,9 +147,7 @@ print(f"\n  Classification Report (Manhattan k=5):")
 print(classification_report(y_test, pred_m, target_names=CLASS_NAMES, zero_division=0))
 
 
-# =============================================================================
 # STAGE 3 — KNN CHEBYSHEV
-# =============================================================================
 
 print(f"\n[STAGE 3] KNN Chebyshev (Minkowski p=∞)")
 print(SEP2)
@@ -179,9 +170,7 @@ print(f"\n  Classification Report (Chebyshev k=5):")
 print(classification_report(y_test, pred_c, target_names=CLASS_NAMES, zero_division=0))
 
 
-# =============================================================================
 # STAGE 4 — KNN COM PESOS POR DISTÂNCIA
-# =============================================================================
 
 print(f"\n[STAGE 4] KNN com pesos por distância (weighted)")
 print(SEP2)
@@ -203,9 +192,7 @@ print(f"  KNN Euclidiano Uniform  (k=5): accuracy = {acc_u:.2%}")
 print(f"  Diferença: {abs(acc_w - acc_u):.2%} {'(weighted melhor)' if acc_w > acc_u else '(uniform melhor)'}")
 
 
-# =============================================================================
 # STAGE 5 — GRID SEARCH: k × MÉTRICA
-# =============================================================================
 
 print(f"\n[STAGE 5] Grid search completo — k × métrica × pesos")
 print(SEP2)
@@ -240,9 +227,7 @@ print(f"\n  Melhor configuração: k={melhor_config[0]}, métrica={melhor_config
 print(f"  Melhor accuracy    : {melhor_acc:.2%}")
 
 
-# =============================================================================
 # STAGE 6 — CURVA k vs ACCURACY (análise de overfitting/underfitting)
-# =============================================================================
 
 print(f"\n[STAGE 6] Curva k vs accuracy — overfitting e underfitting")
 print(SEP2)
@@ -250,7 +235,7 @@ print(f"""
   k=1: o modelo memoriza o treino (overfitting) — se k=1 dá 100% no treino
        mas potencialmente menos no teste.
   k grande: o modelo generaliza mais mas perde detalhes (underfitting).
-  O k óptimo é o ponto de menor erro no conjunto de TESTE.
+  O k ótimo é o ponto de menor erro no conjunto de TESTE.
 """)
 
 print(f"\n  Métrica Euclidiana — accuracy no teste por k:")
@@ -271,9 +256,8 @@ for k in [1, 3, 5, 7, 9, 11, 15]:
     print(f"  {k:>4}  {acc_u:10.2%}  {acc_w:10.2%}  {obs}")
 
 
-# =============================================================================
+
 # STAGE 7 — CONCLUSÃO COMPARATIVA
-# =============================================================================
 
 print(f"\n[STAGE 7] Conclusão comparativa das métricas de distância")
 print(SEP)
@@ -314,8 +298,8 @@ print(f"""
   NOTA IMPORTANTE:
   A accuracy 100% do KNN com k=1 no dataset sintético deve-se às
   fronteiras de classe perfeitamente definidas pelo gerador. Com dados
-  reais de mercado, o k óptimo seria provavelmente 5-9 e a accuracy
-  seria inferior — reflectindo a complexidade real dos dados.
+  reais de mercado, o k ótimo seria provavelmente 5-9 e a accuracy
+  seria inferior — refletindo a complexidade real dos dados.
 """)
 
 print(SEP)

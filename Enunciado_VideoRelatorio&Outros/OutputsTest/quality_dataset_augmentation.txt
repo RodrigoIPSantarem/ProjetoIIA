@@ -1,0 +1,82 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\quality_dataset_augmentation.py 
+=================================================================
+  DATA AUGMENTATION — Quality Investor
+  IIA — Rodrigo Silva (240000762) | Guilherme Caçador (240000675)
+=================================================================
+
+[STAGE 0] A carregar dataset original...
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+  Dataset original: 1500 amostras | 12 features
+  Features contínuas (9): ['pe_ratio', 'roe', 'roic', 'net_margin', 'debt_ebitda', 'beta', 'revenue_growth', 'shares_dilution', 'goodwill_ratio']
+  Features binárias (1): ['fcf_positive']
+  Features ordinais (2): ['moat_score', 'fco_negative_yrs']
+
+[STAGE 1] Gaussian Noise augmentation (sigma=3%)...
+  Amostras geradas: 1500
+  Exemplo de ruído adicionado (feature pe_ratio):
+    original=23.72  augmented=24.08  diff=+0.36
+    original=12.94  augmented=12.88  diff=-0.06
+    original=18.03  augmented=18.39  diff=+0.36
+
+[STAGE 2] Feature Jitter augmentation (±5%)...
+  Amostras geradas: 1500
+  Exemplo de jitter (feature roe):
+    original=21.86  augmented=22.59  factor=1.033x
+    original=69.80  augmented=67.50  factor=0.967x
+    original=-25.52  augmented=-26.62  factor=1.043x
+
+[STAGE 3] Mixup augmentation (alpha=0.1, dentro da mesma classe)...
+  Amostras geradas: 1494
+  Distribuição das amostras mixup por classe:
+    REJEITADA   : 473
+    FRACA       : 314
+    RAZOAVEL    : 315
+    MUITO_BOA   : 236
+    EXCELENTE   : 156
+
+[STAGE 4] Combinação do dataset aumentado...
+-----------------------------------------------------------------
+  Dataset original      : 1500 amostras
+  + Gaussian Noise      : 1500 amostras
+  + Feature Jitter      : 1500 amostras
+  + Mixup               : 1494 amostras
+  = Dataset aumentado   : 5994 amostras  (4.0× o original)
+
+  Distribuição do dataset aumentado por classe:
+    REJEITADA   : 1895 ( 31.6%)  ############################################################################################################################################################################################################################################
+    FRACA       : 1262 ( 21.1%)  #############################################################################################################################################################
+    RAZOAVEL    : 1263 ( 21.1%)  #############################################################################################################################################################
+    MUITO_BOA   :  947 ( 15.8%)  ######################################################################################################################
+    EXCELENTE   :  627 ( 10.5%)  ##############################################################################
+
+  Dataset aumentado guardado: datasets/quality_dataset_augmented_20260526_193732.csv
+
+[STAGE 5] Comparação: treino com original vs aumentado
+-----------------------------------------------------------------
+
+  Conjunto de teste fixo: 300 amostras (do dataset original)
+
+  Dataset de treino                  KNN k=5       MLP
+  -----------------------------------------------------------------
+  Original (1200 amostras treino)  KNN: 99.00%  MLP: 99.33%
+  Aumentado (5994 amostras treino)  KNN: 100.00%  MLP: 100.00%
+
+  CONCLUSÃO DA DATA AUGMENTATION:
+
+  Técnicas aplicadas:
+    1. Gaussian Noise (sigma=3%)  — ruído proporcional ao valor da feature
+    2. Feature Jitter (±5%)       — variação multiplicativa da escala
+    3. Mixup (alpha=0.1)          — interpolação entre amostras da mesma classe
+
+  Restrições respeitadas:
+    - Features binárias (fcf_positive) preservadas sem ruído
+    - Features ordinais (moat_score, fco_negative_yrs) arredondadas
+    - Kill switch FCO: amostras com FCO=0 mantêm FCO=0 nas variantes
+
+  O dataset aumentado (5994 amostras) é 4.0x maior
+  e captura a variabilidade natural dos dados financeiros reais.
+
+=================================================================
+quality_dataset_augmentation.py END.
+
+Process finished with exit code 0

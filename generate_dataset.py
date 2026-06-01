@@ -1,11 +1,11 @@
 # generate_dataset.py
-# =============================================================================
+
 # IIA — Trabalho Prático
 # Sistema de Apoio à Decisão de Investimento (Protocolo Quality)
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
-# =============================================================================
+
 #
-# OBJECTIVO DESTE FICHEIRO:
+# OBJETIVO DESTE FICHEIRO:
 #   Gerar um dataset sintético de empresas fictícias com métricas financeiras,
 #   classificadas automaticamente segundo as regras do Protocolo Quality.
 #
@@ -13,7 +13,7 @@
 #
 # PORQUÊ SINTÉTICO?
 #   - Permite controlo total sobre a distribuição de classes
-#   - Garante que as regras de classificação são exactamente as do protocolo
+#   - Garante que as regras de classificação são exatamente as do protocolo
 #   - Reprodutível: a mesma seed gera sempre o mesmo dataset
 #   - Não depende de APIs externas que podem falhar ou mudar
 #
@@ -21,7 +21,7 @@
 #   Cada amostra representa uma empresa com as seguintes features:
 #
 #   FEATURES QUANTITATIVAS (entradas do modelo):
-#     pe_ratio          — Price-to-Earnings (P/L): avalia se a acção está cara
+#     pe_ratio          — Price-to-Earnings (P/L): avalia se a ação está cara
 #     roe               — Return on Equity (%): eficiência do capital próprio
 #     roic              — Return on Invested Capital (%): eficiência do capital total
 #     net_margin        — Margem Líquida (%): quanto lucro por cada euro de receita
@@ -30,9 +30,9 @@
 #     revenue_growth    — Crescimento de receita anual (%)
 #     fcf_positive      — Free Cash Flow positivo? (0 = Não, 1 = Sim)
 #     fco_negative_yrs  — Anos consecutivos com FCO negativo (kill switch >= 2)
-#     shares_dilution   — Diluição de acções em 3 anos (%): >10% é red flag
+#     shares_dilution   — Diluição de ações em 3 anos (%): >10% é red flag
 #     moat_score        — Pontuação de vantagem competitiva: 0=Nenhum, 1=Narrow, 2=Wide
-#     goodwill_ratio    — Goodwill / Activos Totais (%): >50% é red flag
+#     goodwill_ratio    — Goodwill / Ativos Totais (%): >50% é red flag
 #
 #   TARGET (saída — o que o modelo aprende a prever):
 #     quality_class     — Classificação final da empresa:
@@ -42,7 +42,7 @@
 #                           3 = MUITO_BOA  (nota 80–84 — comprar com limite 10%)
 #                           4 = EXCELENTE  (nota >= 85 — comprar com limite 15%)
 #
-# =============================================================================
+
 
 import numpy as np
 import pandas as pd
@@ -55,12 +55,12 @@ RANDOM_SEED = 42
 np.random.seed(RANDOM_SEED)
 
 # Número de amostras por classe — mais amostras = modelo mais robusto
-# Proporções calibradas para reflectir a realidade do mercado:
+# Proporções calibradas para refletir a realidade do mercado:
 #   REJEITADA  31.6% — empresas que falham os critérios (abundantes)
 #   FRACA      21.1% — empresas que passam filtros mas têm métricas fracas
 #   RAZOAVEL   21.1% — empresas medianas
 #   MUITO_BOA  15.8% — empresas boas — menos comuns
-#   EXCELENTE  10.5% — empresas excepcionais — raras
+#   EXCELENTE  10.5% — empresas excecionais — raras
 #
 # 1500 amostras:
 #   - Accuracy média ~99.4% (vs 94.5% com 380)
@@ -71,7 +71,7 @@ N_SAMPLES_PER_CLASS = {
     "FRACA":     316,   # 21.1% — empresas que passam filtros mas têm métricas fracas
     "RAZOAVEL":  316,   # 21.1% — empresas medianas
     "MUITO_BOA": 237,   # 15.8% — empresas boas
-    "EXCELENTE": 157,   # 10.5% — empresas excepcionais — raras
+    "EXCELENTE": 157,   # 10.5% — empresas excecionais — raras
 }
 
 # Mapeamento de nome de classe para código numérico (target do modelo)
@@ -87,22 +87,22 @@ CLASS_TO_INT = {
 CLASS_NAMES = ["REJEITADA", "FRACA", "RAZOAVEL", "MUITO_BOA", "EXCELENTE"]
 
 
-# =============================================================================
+
 # FUNÇÕES DE GERAÇÃO POR CLASSE
 # Cada função gera N empresas com perfil coerente com a sua classe.
-# Os ranges de cada variável foram calibrados para reflectir empresas reais.
-# =============================================================================
+# Os ranges de cada variável foram calibrados para refletir empresas reais.
+
 
 def gerar_empresas_rejeitadas(n):
     """
     Empresas que falham pelo menos um Kill Switch do protocolo.
     O modelo deve aprender a identificá-las rapidamente.
 
-    Kill Switches activos nestas amostras (pelo menos um por empresa):
+    Kill Switches ativos nestas amostras (pelo menos um por empresa):
       - FCO negativo >= 2 anos consecutivos  (fco_negative_yrs >= 2)
       - Dívida/EBITDA > 4x                   (debt_ebitda > 4.0)
-      - Diluição de acções > 10% em 3 anos   (shares_dilution > 10)
-      - Goodwill > 50% dos activos            (goodwill_ratio > 50)
+      - Diluição de ações > 10% em 3 anos   (shares_dilution > 10)
+      - Goodwill > 50% dos ativos            (goodwill_ratio > 50)
       - Prejuízo em 2+ dos últimos 5 anos    (representado por roe muito negativo)
     """
     rows = []
@@ -246,10 +246,10 @@ def gerar_empresas_excelentes(n):
 
     NOTA SOBRE ROE ELEVADO (>40%):
     Algumas empresas excelentes têm ROE aparentemente anómalo (50-150%)
-    porque recompram acções agressivamente, reduzindo o capital próprio.
+    porque recompram ações agressivamente, reduzindo o capital próprio.
     Exemplos: Pandora (ROE ~97%), Apple (ROE >150%), McDonald's (ROE >100%).
     Isto NÃO é um sinal negativo — é o resultado de gestão eficiente do
-    capital combinado com recompras. O ROIC (que não é afectado pelas
+    capital combinado com recompras. O ROIC (que não é afetado pelas
     recompras) continua em níveis normais (20-35%).
     O dataset inclui ambos os perfis para que o modelo aprenda esta distinção.
     """
@@ -291,9 +291,9 @@ def gerar_empresas_excelentes(n):
     return rows
 
 
-# =============================================================================
+
 # PIPELINE PRINCIPAL DE GERAÇÃO
-# =============================================================================
+
 
 def gerar_dataset_completo():
     """
@@ -371,9 +371,9 @@ def gerar_dataset_completo():
     return df, path_csv, path_json
 
 
-# =============================================================================
+
 # PONTO DE ENTRADA
-# =============================================================================
+
 
 if __name__ == "__main__":
     df, path_csv, path_json = gerar_dataset_completo()

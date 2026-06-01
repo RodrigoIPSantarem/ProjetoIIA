@@ -1,30 +1,30 @@
 # extrair_financeiros.py
-# =============================================================================
+
 # IIA — Trabalho Prático
-# Módulo: Extracção Automática de Dados Financeiros
+# Módulo: Extração Automática de Dados Financeiros
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
 # COMO USAR:
 #   py extrair_financeiros.py ficheiro1.pdf ficheiro2.pdf imagem.png ...
-#   py extrair_financeiros.py                    (modo interactivo — pede os ficheiros)
+#   py extrair_financeiros.py                    (modo interativo — pede os ficheiros)
 #
 # O QUE FAZ:
 #   1. Lê todos os PDFs e imagens fornecidos (de uma mesma empresa)
 #   2. Identifica automaticamente o ticker e o nome da empresa
 #   3. Extrai as 12 métricas financeiras necessárias para o modelo
 #   4. Guarda em exemplos/<TICKER>.json
-#   5. Se já existir um JSON desse ticker, pergunta se quer actualizar
+#   5. Se já existir um JSON desse ticker, pergunta se quer atualizar
 #      (útil para análise anual com dados novos)
 #
 # FORMATOS SUPORTADOS:
-#   PDFs  — texto extraído directamente (sem OCR — mais fiável)
+#   PDFs  — texto extraído diretamente (sem OCR — mais fiável)
 #   PNG / JPG / WEBP — OCR com Tesseract (requer instalação externa)
 #
 # CONCEITOS DE IIA APLICADOS:
-#   - Processamento de linguagem natural (extracção de entidades por regex)
+#   - Processamento de linguagem natural (extração de entidades por regex)
 #   - Visão computacional (OCR para imagens)
 #   - Pré-processamento de dados (limpeza e normalização de valores)
-# =============================================================================
+
 
 import os
 import sys
@@ -35,34 +35,34 @@ from datetime import datetime
 from pathlib import Path
 
 
-# =============================================================================
+
 # CONFIGURAÇÃO
-# =============================================================================
+
 
 PASTA_EXEMPLOS = "exemplos"   # onde os JSONs são guardados por ticker
 FONTE_DADOS    = "stockanalysis.com"
 
 
-# =============================================================================
-# EXTRACÇÃO DE TEXTO
-# =============================================================================
+
+# EXTRAÇÃO DE TEXTO
+
 
 def extrair_texto_pdf(caminho):
     """
     Extrai texto de um PDF.
 
     Tenta dois métodos por ordem:
-      1. pdfplumber — extracção directa de texto (PDFs digitais, muito fiável)
+      1. pdfplumber — extração direta de texto (PDFs digitais, muito fiável)
       2. OCR página a página — para PDFs de imagem (ex: "Print to PDF" do browser)
 
-    PDFs digitais têm o texto embutido como caracteres.
+    PDFs digitais têm o texto embutido como carateres.
     PDFs de imagem são essencialmente imagens dentro de um contentor PDF —
     o pdfplumber não encontra texto neles, por isso renderizamos cada página
     como imagem e aplicamos OCR com Tesseract.
     """
     texto = ""
 
-    # --- Método 1: extracção directa (PDF digital) ---
+    # --- Método 1: extração direta (PDF digital) ---
     try:
         import pdfplumber
         with pdfplumber.open(caminho) as pdf:
@@ -123,23 +123,27 @@ def _configurar_tesseract():
 
     No Windows, o Tesseract é instalado em locais fixos mas frequentemente
     não é adicionado ao PATH. Esta função verifica os locais mais comuns
-    e configura o pytesseract directamente, sem precisar de mexer no PATH.
+    e configura o pytesseract diretamente, sem precisar de mexer no PATH.
     """
+    import getpass
     import shutil
     try:
         import pytesseract
     except ImportError:
         return False
-
+    
     # Se já está acessível pelo PATH, não fazer nada
     if shutil.which("tesseract"):
         return True
-
+    
+    # Nome de utilizador
+    utilizador=getpass.getuser()
+    
     # Caminhos comuns de instalação no Windows
     caminhos_windows = [
         r"C:\Program Files\Tesseract-OCR\tesseract.exe",
         r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
-        r"C:\Users\rodri\AppData\Local\Programs\Tesseract-OCR\tesseract.exe",
+        fr"C:\Users\{utilizador}\AppData\Local\Programs\Tesseract-OCR\tesseract.exe", # Para garantir que o código funcione em qualquer PC
         r"C:\Tesseract-OCR\tesseract.exe",
     ]
 
@@ -215,14 +219,14 @@ def ler_ficheiros(caminhos):
             texto_total += f"\n\n### {nome} ###\n" + texto
             print(f"         {len(texto)} caracteres extraídos")
         else:
-            print(f"         [AVISO] Sem texto extraído")
+            print("         [AVISO] Sem texto extraído")
 
     return texto_total
 
 
-# =============================================================================
+
 # IDENTIFICAÇÃO DO TICKER E EMPRESA
-# =============================================================================
+
 
 def identificar_empresa(texto):
     """
@@ -311,9 +315,9 @@ def identificar_empresa(texto):
     return nome, ticker
 
 
-# =============================================================================
+
 # EXTRACÇÃO DE MÉTRICAS FINANCEIRAS
-# =============================================================================
+
 
 def limpar_numero(texto_num):
     """
@@ -345,181 +349,127 @@ def procurar_valor(texto, padroes):
 def extrair_metricas(texto):
     """
     Extrai as 12 métricas do modelo a partir do texto financeiro.
-
-    Os padrões suportam dois formatos:
-      - PDF digital: texto contínuo bem formatado
-      - OCR de imagem: espaços e newlines inconsistentes, % pode ficar separado
-
-    O OCR do stockanalysis.com tipicamente produz:
-      "Return on Equity (ROE) 109.27% 97.15% 96.23%"
-    ou com quebras de linha:
-      "Return on Equity (ROE)\n109.27%\n97.15%"
+    Versão melhorada para tentar extrair TUDO automaticamente.
     """
-    metricas  = {}
+    metricas = {}
     confianca = {}
 
-    # Normalizar texto: colapsar múltiplos espaços/newlines em espaço único
-    # mas preservar a estrutura para os padrões funcionarem
-    texto_norm = re.sub(r'[ \t]+', ' ', texto)   # múltiplos espaços → 1 espaço
-    texto_norm = re.sub(r'\n+', '\n', texto_norm) # múltiplos newlines → 1
+    # Normalizar texto
+    texto_norm = re.sub(r'[ \t]+', ' ', texto)
+    texto_norm = re.sub(r'\n+', ' ', texto_norm)  # colapsar newlines também
 
-    # Padrão genérico para número com % opcional, após espaço ou newline
-    NUM   = r'[\d,.]+'        # número com vírgulas/pontos
-    PCT   = r'[\d,.]+%?'      # número com % opcional
-    SEP   = r'[\s\n]+'        # separador (espaço ou newline)
+    # DEBUG (remove depois de testar)
+    print("\n--- DEBUG: TEXTO OCR (primeiros 500 caracteres) ---")
+    print(texto_norm[:500])
+    print("--------------------------------------------------\n")
 
     def extrair(chave, padroes, default=0.0, transformar=None):
-        """Tenta cada padrão e guarda o primeiro valor válido encontrado."""
+        """Tenta cada padrão e guarda o primeiro valor válido."""
         for padrao in padroes:
             for t in [texto, texto_norm]:
-                m = re.search(padrao, t, re.IGNORECASE | re.MULTILINE)
+                m = re.search(padrao, t, re.IGNORECASE | re.MULTILINE | re.DOTALL)
                 if m:
                     val = limpar_numero(m.group(1))
                     if val is not None:
                         if transformar:
                             val = transformar(val)
-                        metricas[chave]  = val
+                        metricas[chave] = val
                         confianca[chave] = "auto"
+                        print(f"  [DEBUG] {chave} encontrado: {val} (padrão: {padrao[:50]}...)")
                         return
-        metricas[chave]  = default
+        metricas[chave] = default
         confianca[chave] = "manual"
+        print(f"  [DEBUG] {chave} NÃO encontrado, fica manual")
 
-    # --- PE Ratio ---
-    # OCR produz: "PE Ratio 8.07 10.42 20.39" ou "PE Ratio\n8.07"
+    # --- 1. PE Ratio ---
     extrair("pe_ratio", [
-        r"PE Ratio\s+([\d.]+)\s+([\d.]+)",   # TTM + FY: pegar FY (segundo)
-        r"PE Ratio\s+([\d.]+)",
-        r"P/E\s*Ratio[^\d]*([\d.]+)",
-    ])
+        r"PE\s*Ratio\s+([\d,]+(?:\.[\d]+)?)",
+        r"P/E\s*Ratio\s+([\d,]+(?:\.[\d]+)?)",
+    ], transformar=lambda x: x / 100 if x > 100 else x)
 
-    # --- ROE ---
-    # OCR: "Return on Equity (ROE) 109.27% 97.15%" → queremos FY (segundo valor)
+    # --- 2. ROE ---
     extrair("roe", [
-        r"Return on Equity \(ROE\)\s+([\d.]+)%\s+([\d.]+)%",  # pega segundo (FY)
-        r"Return on Equity \(ROE\)\s+([\d.]+)%",
-        r"Return on Equity[^\d]*([\d.]+)%?",
-        r"ROE\s+([\d.]+)%?",
+        r"Return\s*on\s*Equity[^(]*\(ROE\)[^\d]*(\d[\d,.]+)\s*%",
+        r"ROE[^\d]*(\d[\d,.]+)\s*%",
+        r"Return\s*on\s*Equity[^\d]*(\d[\d,.]+)\s*%",
     ])
 
-    # --- ROIC ---
+    # --- 3. ROIC ---
     extrair("roic", [
-        r"Return on Invested Capital \(ROIC\)\s+([\d.]+)%\s+([\d.]+)%",
-        r"Return on Invested Capital \(ROIC\)\s+([\d.]+)%",
-        r"Return on Invested Capital[^\d]*([\d.]+)%?",
-        r"ROIC\s+([\d.]+)%?",
+        r"Return\s*on\s*Invested\s*Capital[^(]*\(ROIC\)[^\d]*(\d[\d,.]+)\s*%",
+        r"ROIC[^\d]*(\d[\d,.]+)\s*%",
+        r"Return\s*on\s*Invested\s*Capital[^\d]*(\d[\d,.]+)\s*%",
     ])
 
-    # --- Margem Líquida ---
-    # OCR real: "Profit Margin a 15.73%" — o "a" é lixo de ícone de gráfico
+    # --- 4. Net Margin (Melhorado) ---
     extrair("net_margin", [
-        r"Profit Margin(?:\s+[a-z]{1,5})?\s+([\d.]+)%",
-        r"Profit\s+Margin\s*\n\s*([\d.]+)%",
-        r"Net Margin(?:\s+[a-z]{1,5})?\s+([\d.]+)%",
+        r"Profit\s*Margin[^\d]*(\d[\d,.]+)\s*%",
+        r"Net\s*Profit\s*Margin[^\d]*(\d[\d,.]+)\s*%",
+        r"Net\s*Margin[^\d]*(\d[\d,.]+)\s*%",
     ])
 
-    # --- Debt/EBITDA ---
-    # OCR real: "Debt / EBITDA Ratio fll 1.65 1.45"
+    # --- 5. Debt/EBITDA (Melhorado) ---
     extrair("debt_ebitda", [
-        r"Debt\s*/\s*EBITDA\s+Ratio(?:\s+[a-z]{1,5})?\s+([\d.]+)",
-        r"Debt\s*/\s*EBITDA\s+Ratio\s*\n\s*([\d.]+)",
-        r"Net Debt\s*/\s*EBITDA(?:\s+[a-z]{1,5})?\s+([\d.]+)",
+        r"Debt\s*/\s*EBITDA[^\d]*(\d[\d,.]+)",
+        r"Debt\s*\/\s*EBITDA\s*Ratio[^\d]*(\d[\d,.]+)",
+        r"Net\s*Debt\s*/\s*EBITDA[^\d]*(\d[\d,.]+)",
     ])
 
-    # --- Beta ---
-    # OCR confunde frequentemente:
-    #   "Beta 0.35" → "Bota 035" (perde o ponto E confunde e→o)
-    #   "Beta 0.72" → "Beta 072"
-    # Padrão robusto que aceita valores com ou sem ponto decimal
-    def limpar_beta(texto_beta):
-        """Converte '035' → 0.35, '072' → 0.72, '0.35' → 0.35"""
-        s = texto_beta.replace(',', '').strip()
-        try:
-            v = float(s)
-            # Se parece um inteiro > 10, provavelmente perdeu o ponto decimal
-            if v > 10:
-                v = v / 100.0
-            return v
-        except ValueError:
-            return None
+    # --- 6. Beta (Melhorado) ---
+    def corrigir_beta(val):
+        if val > 10:
+            return val / 100
+        return val
 
-    beta_raw = procurar_valor(texto, [
-        r"Beta\s+([\d.]+)",
-        r"Bota\s+([\d.]+)",
-        r"B[a-z]ta\s+([\d.]+)",
-        r"\bBeta\b[^\d\n]*([\d.]+)",
-    ])
-    # Tentar também padrões sem ponto (OCR perdeu o ponto)
-    if beta_raw is None or beta_raw > 5:
-        for padrao in [r"B[o0e]ta\s+0?([\d]{2,3})\b", r"Beta\s+0?([\d]{2,3})\b"]:
-            m = re.search(padrao, texto, re.IGNORECASE)
-            if m:
-                val_str = m.group(1)
-                if len(val_str) == 2:
-                    beta_raw = float("0." + val_str)
-                elif len(val_str) == 3 and val_str[0] == '0':
-                    beta_raw = float(val_str[0] + "." + val_str[1:])
-                break
+    extrair("beta", [
+        r"Beta[^\d]*(\d[\d.]*)",
+        r"B[a-z]ta[^\d]*(\d{2,3})\b",
+    ], transformar=corrigir_beta)
 
-    metricas["beta"]  = beta_raw if beta_raw is not None and 0 < beta_raw <= 5 else 0.0
-    confianca["beta"] = "auto" if beta_raw is not None and 0 < beta_raw <= 5 else "manual"
-
-    # --- Revenue Growth ---
-    # OCR: "Revenue Growth (YoY) 0.37% 2.74%" → queremos FY (segundo)
+    # --- 7. Revenue Growth ---
     extrair("revenue_growth", [
-        r"Revenue Growth \(YoY\)\s+([-\d.]+)%\s+([-\d.]+)%",
-        r"Revenue Growth \(YoY\)\s+([-\d.]+)%",
-        r"Revenue Growth[^\d-]*([-\d.]+)%",
+        r"Revenue\s*Growth\s*\(YoY\)[^\d]*([-\d]+[\d.]*)\s*%",
+        r"Revenue\s*Growth[^\d]*([-\d]+[\d.]*)\s*%",
     ])
 
-    # --- FCF Positivo ---
-    # Suporta OCR (valor na linha seguinte) e PDF (valor na mesma linha)
+    # --- 8. FCF Positive ---
     fcf_val = procurar_valor(texto, [
-        r"Free\s+Cash\s+Flow\s*\n\s*([\d,]+)",   # OCR: newline
-        r"Free Cash Flow(?:\s+[a-z]{1,5}(?:\})?)?\s+([\d,]+)",
-        r"Free Cash Flow\s+([\d,]+)",
+        r"Free\s*Cash\s*Flow[^\d]*(\d[\d,.]+)",
+        r"Free\s*Cash\s*Flow\s*\n\s*(\d[\d,.]+)",
     ])
     metricas["fcf_positive"] = 1 if (fcf_val and fcf_val > 0) else 0
     confianca["fcf_positive"] = "auto" if fcf_val is not None else "manual"
 
-    # --- FCO Negativo ---
-    # Suporta OCR (newline) e PDF (mesma linha)
-    ocf = (
-        re.search(r"Operating Cash Flow(?:\s+[a-z]{1,5}(?:\})?)?\s+([-\d,]+)\s+([-\d,]+)\s+([-\d,]+)", texto, re.IGNORECASE)
-        or
-        re.search(r"Operating Cash Flow\s*\n\s*([-\d,]+)\s+([-\d,]+)\s+([-\d,]+)", texto, re.IGNORECASE)
-        or re.search(r"Operating Cash Flow\s+([-\d,]+)\s+([-\d,]+)\s+([-\d,]+)", texto, re.IGNORECASE)
-    )
-    if ocf:
-        anos_neg = sum(1 for g in ocf.groups()
-                       if limpar_numero(g) is not None and limpar_numero(g) < 0)
+    # --- 9. FCO Negative Years (Melhorado) ---
+    # Procura pela linha de Operating Cash Flow e conta valores negativos
+    ocf_pattern = r"Operating\s*Cash\s*Flow[^\d]*(-?\d[\d,.]+)[^\d]*(-?\d[\d,.]+)[^\d]*(-?\d[\d,.]+)"
+    ocf_match = re.search(ocf_pattern, texto_norm, re.IGNORECASE)
+    if ocf_match:
+        anos_neg = 0
+        for g in ocf_match.groups():
+            val = limpar_numero(g)
+            if val is not None and val < 0:
+                anos_neg += 1
         metricas["fco_negative_yrs"] = anos_neg
         confianca["fco_negative_yrs"] = "auto"
     else:
         metricas["fco_negative_yrs"] = 0
         confianca["fco_negative_yrs"] = "manual"
 
-    # --- Diluição de Acções ---
-    # Negativo = recompras (bom) → diluição = 0
+    # --- 10. Shares Dilution (Melhorado) ---
     dilution = procurar_valor(texto, [
-        r"Shares Change \(YoY\)\s*\n\s*([-\d.]+)%",   # OCR: newline
-        r"Shares Change \(YoY\)(?:\s+[a-z]{1,5})?\s+([-\d.]+)%",
-        r"Shares Change \(YoY\)\s+([-\d.]+)%",
-        r"Buyback Yield / Dilution\s*\n\s*([-\d.]+)%",   # OCR: newline
-        r"Buyback Yield / Dilution\s+([-\d.]+)%",
-        r"Buyback\s+Yield\s*/\s*Dilution\s+([-\d.]+)%",
+        r"Buyback\s*Yield\s*/\s*Dilution[^\d]*([-\d.]+)\s*%",
+        r"Shares\s*Change\s*\(YoY\)[^\d]*([-\d.]+)\s*%",
     ])
     metricas["shares_dilution"] = max(0.0, dilution) if dilution is not None else 0.0
     confianca["shares_dilution"] = "auto" if dilution is not None else "manual"
 
-    # --- Goodwill Ratio ---
-    # OCR real: "Goodwill fll 5,088 5,020" / "Total Assets fll 28,954"
+    # --- 11. Goodwill Ratio (Melhorado) ---
     goodwill = procurar_valor(texto, [
-        r"Goodwill(?:\s+[a-z]{1,5})?\s+([\d,]+)",
-        r"Goodwill\s*\n\s*([\d,]+)",
+        r"Goodwill[^\d]*(\d[\d,.]+)",
     ])
     total_assets = procurar_valor(texto, [
-        r"Total Assets(?:\s+[a-z]{1,5})?\s+([\d,]+)",
-        r"Total Assets\s*\n\s*([\d,]+)",
+        r"Total\s*Assets[^\d]*(\d[\d,.]+)",
     ])
     if goodwill and total_assets and total_assets > 0:
         metricas["goodwill_ratio"] = round((goodwill / total_assets) * 100, 2)
@@ -528,16 +478,32 @@ def extrair_metricas(texto):
         metricas["goodwill_ratio"] = 0.0
         confianca["goodwill_ratio"] = "manual"
 
-    # --- Moat Score — sempre manual ---
-    metricas["moat_score"] = 0
-    confianca["moat_score"] = "manual"
+    # --- 12. Moat Score (Estimativa automática) ---
+    # Regra: ROE > 20% e ROIC > 20% → Wide Moat (2)
+    #        ROE > 15% e ROIC > 15% → Narrow Moat (1)
+    #        senão → Nenhum (0)
+    roe_val = metricas.get("roe", 0)
+    roic_val = metricas.get("roic", 0)
+
+    if roe_val > 20 and roic_val > 20:
+        metricas["moat_score"] = 2
+        confianca["moat_score"] = "auto_estimado"
+        print(f"  [DEBUG] moat_score estimado: 2 (Wide) baseado em ROE={roe_val}, ROIC={roic_val}")
+    elif roe_val > 15 and roic_val > 15:
+        metricas["moat_score"] = 1
+        confianca["moat_score"] = "auto_estimado"
+        print(f"  [DEBUG] moat_score estimado: 1 (Narrow) baseado em ROE={roe_val}, ROIC={roic_val}")
+    else:
+        metricas["moat_score"] = 0
+        confianca["moat_score"] = "auto_estimado"
+        print(f"  [DEBUG] moat_score estimado: 0 (Nenhum) baseado em ROE={roe_val}, ROIC={roic_val}")
 
     return metricas, confianca
 
 
-# =============================================================================
-# GESTÃO DO JSON POR TICKER (criação e actualização)
-# =============================================================================
+
+# GESTÃO DO JSON POR TICKER (criação e atualização)
+
 
 def caminho_json(ticker):
     """Devolve o caminho do ficheiro JSON para um dado ticker."""
@@ -559,11 +525,11 @@ def carregar_json_existente(ticker):
 
 def guardar_json(ticker, nome, metricas, confianca, caminhos_fonte):
     """
-    Guarda ou actualiza o JSON de um ticker.
+    Guarda ou atualiza o JSON de um ticker.
 
     Se já existir um JSON para este ticker:
       - Guarda os dados antigos em 'historico' (lista de versões anteriores)
-      - Actualiza com os novos valores
+      - Atualiza com os novos valores
       - Preserva o moat_score se foi preenchido manualmente antes
 
     Isto permite comparar a evolução da empresa ao longo dos anos.
@@ -611,12 +577,12 @@ def guardar_json(ticker, nome, metricas, confianca, caminhos_fonte):
     return caminho
 
 
-# =============================================================================
-# APRESENTAÇÃO DOS RESULTADOS DA EXTRACÇÃO
-# =============================================================================
+
+# APRESENTAÇÃO DOS RESULTADOS DA EXTRAÇÃO
+
 
 def apresentar_extracao(ticker, nome, metricas, confianca):
-    """Mostra um resumo da extracção com indicação de confiança por campo."""
+    """Mostra um resumo da extração com indicação de confiança por campo."""
     print()
     print("=" * 60)
     print(f"  EMPRESA : {nome or '—'}")
@@ -657,9 +623,9 @@ def pedir_moat_interactivo():
         print("  [ERRO] Escolhe 0, 1 ou 2.")
 
 
-# =============================================================================
+
 # PIPELINE PRINCIPAL
-# =============================================================================
+
 
 def processar(caminhos_ficheiros, interactivo=True):
     """
@@ -667,7 +633,7 @@ def processar(caminhos_ficheiros, interactivo=True):
       1. Ler todos os ficheiros (PDF + imagens)
       2. Identificar ticker e empresa
       3. Extrair métricas
-      4. Gerir JSON (criar ou actualizar)
+      4. Gerir JSON (criar ou atualizar)
       5. Perguntar moat score
     """
     print()
@@ -736,9 +702,9 @@ def processar(caminhos_ficheiros, interactivo=True):
     return caminho
 
 
-# =============================================================================
-# MODO INTERACTIVO (sem argumentos)
-# =============================================================================
+
+# MODO INTERATIVO (sem argumentos)
+
 
 def modo_interactivo():
     """
@@ -747,7 +713,7 @@ def modo_interactivo():
     """
     print()
     print("=" * 60)
-    print("  EXTRACTOR FINANCEIRO — Modo Interactivo")
+    print("  EXTRACTOR FINANCEIRO — Modo Interativo")
     print("=" * 60)
     print()
     print("  Introduz os caminhos dos ficheiros (PDF ou imagem).")
@@ -774,9 +740,9 @@ def modo_interactivo():
     processar(caminhos, interactivo=True)
 
 
-# =============================================================================
+
 # LISTAR JSONs EXISTENTES (para a app)
-# =============================================================================
+
 
 def listar_tickers_disponiveis():
     """
@@ -805,9 +771,9 @@ def listar_tickers_disponiveis():
     return resultado
 
 
-# =============================================================================
+
 # PONTO DE ENTRADA
-# =============================================================================
+
 
 if __name__ == "__main__":
     # Instalar pdfplumber automaticamente se não estiver disponível
@@ -823,5 +789,5 @@ if __name__ == "__main__":
         caminhos = sys.argv[1:]
         processar(caminhos, interactivo=True)
     else:
-        # Sem argumentos — modo interactivo
+        # Sem argumentos — modo interativo
         modo_interactivo()

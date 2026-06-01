@@ -1,0 +1,112 @@
+{
+  "ticker": "RMS",
+  "nome": "SY Watchlist",
+  "data_extracao": "2026-05-26",
+  "fonte": "stockanalysis.com",
+  "ficheiros_fonte": [
+    "RMS-Hermes_Captura de ecrã 2026-05-26 145207.png",
+    "RMS-Hermes_screencapture-stockanalysis-quote-epa-RMS-financials-2026-05-26-14_53_01.png",
+    "RMS-Hermes_screencapture-stockanalysis-quote-epa-RMS-financials-cash-flow-statement-2026-05-26-14_54_12.png",
+    "screenRMS-Hermes_capture-stockanalysis-quote-epa-RMS-financials-ratios-2026-05-26-14_54_38.png",
+    "screencapture-RMS-Hermes_stockanalysis-quote-epa-RMS-financials-balance-sheet-2026-05-26-14_53_38.png"
+  ],
+  "_confianca": {
+    "pe_ratio": "auto",
+    "roe": "auto",
+    "roic": "auto",
+    "net_margin": "auto",
+    "debt_ebitda": "auto",
+    "beta": "auto",
+    "revenue_growth": "auto",
+    "fcf_positive": "auto",
+    "fco_negative_yrs": "auto",
+    "shares_dilution": "auto",
+    "goodwill_ratio": "auto",
+    "moat_score": "manual"
+  },
+  "_nota": "Campos com confianca='manual' devem ser verificados e preenchidos manualmente. moat_score: 0=Nenhum, 1=Narrow Moat, 2=Wide Moat.",
+  "metricas": {
+    "pe_ratio": 38.32,
+    "roe": 25.21,
+    "roic": 43.29,
+    "net_margin": 28.5,
+    "debt_ebitda": 0.31,
+    "beta": 1.01,
+    "revenue_growth": 5.49,
+    "fcf_positive": 1,
+    "fco_negative_yrs": 0,
+    "shares_dilution": 0.1,
+    "goodwill_ratio": 0.74,
+    "moat_score": 1
+  },
+  "historico": [
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 38.32,
+        "roe": 25.21,
+        "roic": 43.29,
+        "net_margin": 0.0,
+        "debt_ebitda": 0.0,
+        "beta": 1.01,
+        "revenue_growth": 5.49,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "goodwill_ratio": 0.74,
+        "moat_score": 2
+      }
+    },
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 38.32,
+        "roe": 25.21,
+        "roic": 43.29,
+        "net_margin": 0.0,
+        "debt_ebitda": 0.0,
+        "beta": 1.01,
+        "revenue_growth": 5.49,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "goodwill_ratio": 0.74,
+        "moat_score": 1
+      }
+    },
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 38.32,
+        "roe": 25.21,
+        "roic": 43.29,
+        "net_margin": 0.0,
+        "debt_ebitda": 0.0,
+        "beta": 1.01,
+        "revenue_growth": 5.49,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "goodwill_ratio": 0.74,
+        "moat_score": 1
+      }
+    },
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 38.32,
+        "roe": 25.21,
+        "roic": 43.29,
+        "net_margin": 28.5,
+        "debt_ebitda": 0.31,
+        "beta": 1.01,
+        "revenue_growth": 5.49,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.1,
+        "goodwill_ratio": 0.74,
+        "moat_score": 1
+      }
+    }
+  ]
+}

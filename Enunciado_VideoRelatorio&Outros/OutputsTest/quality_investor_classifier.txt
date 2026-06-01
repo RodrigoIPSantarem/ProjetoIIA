@@ -1,0 +1,125 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\quality_investor_classifier.py 
+=================================================================
+QUALITY INVESTOR — Sistema de Apoio a Decisao
+IIA — Trabalho Pratico | Rodrigo Silva + Guilherme Cacador
+=================================================================
+
+[STAGE 0] A carregar o dataset...
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+  1500 amostras carregadas | 12 features | 5 classes
+
+[STAGE 1] A preparar dados...
+  Treino: 1200 amostras | Teste: 300 amostras
+  Normalização: StandardScaler (fit no treino, transform no teste)
+
+[STAGE 2] A treinar o modelo MLP...
+  Treino concluído em 48 iterações
+
+[STAGE 3] A avaliar o modelo no conjunto de teste...
+
+ACCURACY no conjunto de teste: 99.33%
+
+RELATÓRIO DE CLASSIFICAÇÃO:
+              precision    recall  f1-score   support
+
+   REJEITADA       1.00      0.99      0.99        95
+       FRACA       0.98      1.00      0.99        63
+    RAZOAVEL       1.00      1.00      1.00        63
+   MUITO_BOA       0.98      1.00      0.99        48
+   EXCELENTE       1.00      0.97      0.98        31
+
+    accuracy                           0.99       300
+   macro avg       0.99      0.99      0.99       300
+weighted avg       0.99      0.99      0.99       300
+
+MATRIZ DE CONFUSÃO:
+(linhas = classe real, colunas = classe prevista pelo modelo)
+  REJEITA    FRACA  RAZOAVE  MUITO_B  EXCELEN
+REJEITA      94        1        0        0        0
+  FRACA       0       63        0        0        0
+RAZOAVE       0        0       63        0        0
+MUITO_B       0        0        0       48        0
+EXCELEN       0        0        0        1       30
+
+
+[STAGE 4] DEMONSTRACAO — Analise de empresas exemplo
+(Empresas ficticias para ilustrar o pipeline completo)
+
+
+=======================================================
+ANALISE: AlphaCore SA (perfil Excelente)
+=======================================================
+Kill Switches: PASSOU (nenhum filtro disparou)
+
+Classificacao ML: EXCELENTE
+Probabilidades por classe:
+  REJEITADA   :  0.0%  
+  FRACA       :  0.0%  
+  RAZOAVEL    :  0.0%  
+  MUITO_BOA   :  0.9%  
+  EXCELENTE   : 99.1%  ############################# <-- prevista
+
+DECISAO FINAL:
+  Accao:          COMPRAR
+  Limite posicao: 15% do portfolio
+  Justificacao:   EXCELENTE + Wide Moat + Beta < 1.0 (Alta Convicao)
+
+=======================================================
+ANALISE: BetaGrowth Lda (perfil Muito Boa)
+=======================================================
+Kill Switches: PASSOU (nenhum filtro disparou)
+
+Classificacao ML: MUITO_BOA
+Probabilidades por classe:
+  REJEITADA   :  0.0%  
+  FRACA       :  0.0%  
+  RAZOAVEL    :  2.2%  
+  MUITO_BOA   : 96.1%  ############################ <-- prevista
+  EXCELENTE   :  1.6%  
+
+DECISAO FINAL:
+  Accao:          COMPRAR
+  Limite posicao: 10% do portfolio
+  Justificacao:   MUITO BOA — Beta=0.95 (normal: limite 10%)
+
+=======================================================
+ANALISE: GammaInvest Corp (perfil Razoavel)
+=======================================================
+Kill Switches: PASSOU (nenhum filtro disparou)
+
+Classificacao ML: RAZOAVEL
+Probabilidades por classe:
+  REJEITADA   :  1.8%  
+  FRACA       :  0.1%  
+  RAZOAVEL    : 97.4%  ############################# <-- prevista
+  MUITO_BOA   :  0.7%  
+  EXCELENTE   :  0.1%  
+
+DECISAO FINAL:
+  Accao:          ACOMPANHAR
+  Limite posicao: 0% do portfolio
+  Justificacao:   RAZOAVEL — esperar melhor preco ou melhoria de metricas
+
+=======================================================
+ANALISE: DeltaRisk PLC (FCO negativo — kill switch)
+=======================================================
+
+REJEITADA pelos Kill Switches:
+  [KS] FCO NEGATIVO 3 anos consecutivos (limite: < 2 anos) — REJEICAO IMEDIATA, sem excepcoes (v3.6)
+
+ACCAO: NAO INVESTIR — analise encerrada
+
+=======================================================
+ANALISE: EpsilonDebt Inc (divida excessiva — kill switch)
+=======================================================
+
+REJEITADA pelos Kill Switches:
+  [KS] DIVIDA/EBITDA = 5.80x (limite: <= 4.0x)
+
+ACCAO: NAO INVESTIR — analise encerrada
+
+=================================================================
+Accuracy final do modelo: 99.33%
+quality_investor_classifier.py END.
+
+Process finished with exit code 0

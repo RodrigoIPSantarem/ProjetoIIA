@@ -1,0 +1,180 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\quality_dataset_analysis.py 
+=================================================================
+  ANÁLISE DE QUALIDADE DO DATASET — Quality Investor
+  IIA — Rodrigo Silva (240000762) | Guilherme Caçador (240000675)
+=================================================================
+
+[STAGE 0] A carregar dataset...
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+  Total de amostras : 1500
+  Número de features: 12
+  Número de classes : 5
+  Colunas           : ['pe_ratio', 'roe', 'roic', 'net_margin', 'debt_ebitda', 'beta', 'revenue_growth', 'fcf_positive', 'fco_negative_yrs', 'shares_dilution', 'moat_score', 'goodwill_ratio', 'quality_class']
+
+[STAGE 1] Distribuição de classes — balanceamento
+-----------------------------------------------------------------
+
+  Classe           N       %  Distribuição
+  -----------------------------------------------------------------
+  REJEITADA      474   31.6%  ###############
+  FRACA          316   21.1%  ##########
+  RAZOAVEL       316   21.1%  ##########
+  MUITO_BOA      237   15.8%  #######
+  EXCELENTE      157   10.5%  #####
+
+  Ratio de desequilíbrio (máx/mín): 3.0x
+  Classe mais frequente : REJEITADA (474)
+  Classe menos frequente: EXCELENTE (157)
+  [AVISO] Ratio > 3x — desequilíbrio significativo.
+  Justificação: reflecte a realidade do mercado —
+  empresas EXCELENTES são raras; a maioria é REJEITADA ou FRACA.
+
+[STAGE 2] Análise de features — estatísticas e outliers
+-----------------------------------------------------------------
+
+  Feature                        Min    Média      Std      Max  Outliers?
+  -----------------------------------------------------------------
+  pe_ratio                      8.18    22.09     6.57    39.77  3 outliers
+  roe                         -29.86    13.36    17.15   118.10  230 outliers
+  roic                          2.02    11.63     6.63    34.93  105 outliers
+  net_margin                  -19.87    10.28     8.86    34.96  109 outliers
+  debt_ebitda                   0.01     2.38     1.23     7.78  55 outliers
+  beta                          0.50     1.01     0.19     1.40  OK
+  revenue_growth               -4.96     7.09     6.32    29.98  63 outliers
+  fcf_positive                  0.00     0.86     0.34     1.00  203 outliers
+  fco_negative_yrs              0.00     0.31     0.82     4.00  264 outliers
+  shares_dilution               0.00     3.81     4.42    24.97  100 outliers
+  moat_score                    0.00     0.70     0.72     2.00  OK
+  goodwill_ratio                5.03    26.26    14.28    79.83  69 outliers
+
+  Total de outliers detectados (método IQR): 1201
+  Nota: outliers são intencionais — representam casos reais extremos
+  (ex: ROE elevado por recompras, diluição excessiva em kill switches)
+
+  Valores em falta (NaN): 0
+  [OK] Dataset sem valores em falta — pipeline limpo
+
+[STAGE 3] Correlações entre features
+-----------------------------------------------------------------
+
+  Pares de features com correlação forte (|r| > 0.5):
+  Feature A                 Feature B                        r  Interpretação
+  -----------------------------------------------------------------
+  roe                       roic                         0.655  Correlação moderada positiva
+  roe                       net_margin                   0.758  Correlação forte positiva
+  roe                       moat_score                   0.562  Correlação moderada positiva
+  roic                      net_margin                   0.693  Correlação moderada positiva
+  roic                      beta                        -0.608  Correlação moderada negativa
+  roic                      revenue_growth               0.723  Correlação forte positiva
+  roic                      moat_score                   0.760  Correlação forte positiva
+  net_margin                revenue_growth               0.576  Correlação moderada positiva
+  net_margin                moat_score                   0.620  Correlação moderada positiva
+  beta                      revenue_growth              -0.537  Correlação moderada negativa
+  beta                      moat_score                  -0.543  Correlação moderada negativa
+  revenue_growth            moat_score                   0.655  Correlação moderada positiva
+  fcf_positive              fco_negative_yrs            -0.697  Correlação moderada negativa
+
+  Correlação de cada feature com o target (quality_class):
+  Feature                     r com target  Relevância
+  -----------------------------------------------------------------
+  net_margin                         0.710  ALTA
+  roic                               0.706  ALTA
+  moat_score                         0.637  ALTA
+  roe                                0.635  ALTA
+  debt_ebitda                       -0.545  ALTA
+  revenue_growth                     0.544  ALTA
+  goodwill_ratio                    -0.542  ALTA
+  shares_dilution                   -0.457  ALTA
+  beta                              -0.425  ALTA
+  fco_negative_yrs                  -0.332  MÉDIA
+  fcf_positive                       0.299  MÉDIA
+  pe_ratio                          -0.016  BAIXA
+
+[STAGE 4] Data pipeline — normalização
+-----------------------------------------------------------------
+
+  ANTES da normalização:
+  Feature                        Média        Std        Min        Max
+  -----------------------------------------------------------------
+  pe_ratio                       22.09       6.57       8.18      39.77
+  roe                            13.36      17.15     -29.86     118.10
+  roic                           11.63       6.63       2.02      34.93
+  net_margin                     10.28       8.86     -19.87      34.96
+  debt_ebitda                     2.38       1.23       0.01       7.78
+  beta                            1.01       0.19       0.50       1.40
+  revenue_growth                  7.09       6.32      -4.96      29.98
+  fcf_positive                    0.86       0.34       0.00       1.00
+  fco_negative_yrs                0.31       0.82       0.00       4.00
+  shares_dilution                 3.81       4.42       0.00      24.97
+  moat_score                      0.70       0.72       0.00       2.00
+  goodwill_ratio                 26.26      14.28       5.03      79.83
+
+  DEPOIS da normalização (StandardScaler):
+  Feature                        Média        Std        Min        Max
+  -----------------------------------------------------------------
+  pe_ratio                      0.0000     1.0000    -2.1178     2.6906
+  roe                          -0.0000     1.0000    -2.5207     6.1089
+  roic                         -0.0000     1.0000    -1.4503     3.5144
+  net_margin                   -0.0000     1.0000    -3.4036     2.7869
+  debt_ebitda                  -0.0000     1.0000    -1.9218     4.3870
+  beta                          0.0000     1.0000    -2.6546     2.0576
+  revenue_growth               -0.0000     1.0000    -1.9078     3.6220
+  fcf_positive                 -0.0000     1.0000    -2.5277     0.3956
+  fco_negative_yrs              0.0000     1.0000    -0.3818     4.5231
+  shares_dilution              -0.0000     1.0000    -0.8610     4.7875
+  moat_score                   -0.0000     1.0000    -0.9652     1.7952
+  goodwill_ratio                0.0000     1.0000    -1.4869     3.7526
+
+  [OK] Após normalização: média ≈ 0, std ≈ 1 para todas as features
+  Porquê normalizar? O KNN calcula distâncias — features com escala
+  maior (ex: roe até 120%) dominariam sobre features menores (ex: beta 0-2).
+  O StandardScaler coloca todas na mesma escala antes do cálculo.
+
+[STAGE 5] Validação da reserva de amostras
+-----------------------------------------------------------------
+
+  Treino: 1200 amostras (80%)
+  Teste : 300 amostras (20%)
+
+  Verificação da estratificação (proporções devem ser iguais):
+  Classe        Total   Treino   Teste   %Treino   %Teste  OK?
+  -----------------------------------------------------------------
+  REJEITADA       474      379      95      31.6%     31.7%  [OK]
+  FRACA           316      253      63      21.1%     21.0%  [OK]
+  RAZOAVEL        316      253      63      21.1%     21.0%  [OK]
+  MUITO_BOA       237      189      48      15.8%     16.0%  [OK]
+  EXCELENTE       157      126      31      10.5%     10.3%  [OK]
+
+  [OK] Estratificação validada — proporções equilibradas em treino e teste
+  Importância: sem estratificação, o modelo poderia não ver nenhuma
+  amostra EXCELENTE no teste (só 40 num dataset de 380).
+
+[STAGE 6] Conclusão e recomendações
+=================================================================
+
+  SUMÁRIO DA ANÁLISE DE QUALIDADE:
+
+  Dataset: 1500 amostras | 12 features | 5 classes
+  Valores em falta: 0 (dataset limpo)
+  Outliers IQR: 1201 (intencionais — casos reais extremos)
+  Correlação máx. entre features: 0.760
+
+  DECISÕES DE DESIGN DO DATASET:
+  1. Desequilíbrio intencional (REJEITADA=120, EXCELENTE=40) reflecte
+     a distribuição real do mercado de acções.
+  2. Classes geradas com ranges calibrados por tipo de empresa
+     (ex: EXCELENTE tem ROE 20-120% para incluir casos de recompras).
+  3. Kill switches garantem separação absoluta entre REJEITADA e demais.
+  4. Seed fixo (42) garante reprodutibilidade total do dataset.
+
+  DATA PIPELINE RECOMENDADO:
+    Passo 1: Carregar CSV gerado por generate_dataset.py
+    Passo 2: Separar X (features) e y (target)
+    Passo 3: StandardScaler.fit_transform(X_train), .transform(X_test)
+    Passo 4: train_test_split com stratify=y e random_state=42
+    Passo 5: Treinar modelo | Avaliar no conjunto de teste
+
+=================================================================
+quality_dataset_analysis.py END.
+
+Process finished with exit code 0

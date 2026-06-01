@@ -1,0 +1,187 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\quality_knn_distancias.py 
+=================================================================
+  KNN — MÉTRICAS DE DISTÂNCIA | Quality Investor
+  IIA — Rodrigo Silva (240000762) | Guilherme Caçador (240000675)
+=================================================================
+
+[STAGE 0] A carregar e preparar dados...
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+  Treino: 1200 | Teste: 300 | Features: 12
+  Normalização: StandardScaler aplicado (obrigatório antes do KNN)
+
+[STAGE 1] KNN Euclidiano (Minkowski p=2) — baseline
+-----------------------------------------------------------------
+
+  Distância Euclidiana: d(a,b) = √Σ(aᵢ - bᵢ)²
+
+  É a distância "em linha recta" no espaço n-dimensional.
+  Para classificação financeira: uma empresa é "próxima" de outra
+  se todas as suas métricas forem parecidas simultaneamente.
+
+  Limitação: features com maior escala dominam o cálculo.
+  Por isso normalizamos antes (StandardScaler).
+
+  KNN Euclidiano (k=5): accuracy = 89.67%
+
+  Classification Report (Euclidiano k=5):
+              precision    recall  f1-score   support
+
+   REJEITADA       1.00      0.68      0.81        95
+       FRACA       0.98      1.00      0.99        63
+    RAZOAVEL       0.68      1.00      0.81        63
+   MUITO_BOA       1.00      0.98      0.99        48
+   EXCELENTE       1.00      1.00      1.00        31
+
+    accuracy                           0.90       300
+   macro avg       0.93      0.93      0.92       300
+weighted avg       0.93      0.90      0.90       300
+
+
+[STAGE 2] KNN Manhattan (Minkowski p=1)
+-----------------------------------------------------------------
+
+  Distância de Manhattan: d(a,b) = Σ|aᵢ - bᵢ|
+
+  Soma das diferenças absolutas em cada dimensão.
+  Nome vem da forma de percorrer blocos numa cidade em grelha.
+
+  Mais robusta a outliers que a Euclidiana porque não eleva ao quadrado.
+  Para dados financeiros: trata cada feature de forma mais igualitária
+  — uma diferença grande numa feature não domina tanto.
+
+  KNN Manhattan (k=5): accuracy = 93.67%
+
+  Classification Report (Manhattan k=5):
+              precision    recall  f1-score   support
+
+   REJEITADA       1.00      0.80      0.89        95
+       FRACA       1.00      1.00      1.00        63
+    RAZOAVEL       0.77      1.00      0.87        63
+   MUITO_BOA       1.00      1.00      1.00        48
+   EXCELENTE       1.00      1.00      1.00        31
+
+    accuracy                           0.94       300
+   macro avg       0.95      0.96      0.95       300
+weighted avg       0.95      0.94      0.94       300
+
+
+[STAGE 3] KNN Chebyshev (Minkowski p=∞)
+-----------------------------------------------------------------
+
+  Distância de Chebyshev: d(a,b) = max|aᵢ - bᵢ|
+
+  Usa apenas a feature com maior diferença — ignora todas as outras.
+  Equivalente à norma L∞ (infinita).
+
+  Contexto financeiro: duas empresas são "próximas" se a sua pior
+  diferença em qualquer métrica for pequena.
+  Ex: se uma empresa difere muito no Beta mas é igual em tudo o resto,
+  o Chebyshev considera-as distantes — o KNN Euclidiano não tanto.
+
+  KNN Chebyshev (k=5): accuracy = 89.67%
+
+  Classification Report (Chebyshev k=5):
+              precision    recall  f1-score   support
+
+   REJEITADA       1.00      0.68      0.81        95
+       FRACA       0.97      1.00      0.98        63
+    RAZOAVEL       0.68      1.00      0.81        63
+   MUITO_BOA       1.00      0.98      0.99        48
+   EXCELENTE       1.00      1.00      1.00        31
+
+    accuracy                           0.90       300
+   macro avg       0.93      0.93      0.92       300
+weighted avg       0.93      0.90      0.90       300
+
+
+[STAGE 4] KNN com pesos por distância (weighted)
+-----------------------------------------------------------------
+
+  Voto por distância: vizinho mais próximo tem mais peso.
+  Peso = 1 / distância
+
+  No KNN uniforme (padrão), todos os k vizinhos têm o mesmo voto.
+  No KNN ponderado, um vizinho muito próximo vale mais do que um distante.
+
+  Útil quando as fronteiras entre classes são difusas — o vizinho
+  imediato é mais informativo do que o 5º vizinho.
+
+  KNN Euclidiano Weighted (k=5): accuracy = 89.67%
+  KNN Euclidiano Uniform  (k=5): accuracy = 89.67%
+  Diferença: 0.00% (uniform melhor)
+
+[STAGE 5] Grid search completo — k × métrica × pesos
+-----------------------------------------------------------------
+
+     k    Eucl-U    Eucl-W    Manh-U    Manh-W    Cheb-U    Cheb-W
+  -----------------------------------------------------------------
+     1    93.00%    93.00%    94.33%    94.33%    90.67%    90.67%
+     3    91.33%    91.00%    92.33%    92.33%    89.67%    89.67%
+     5    89.67%    89.67%    93.67%    93.67%    89.67%    89.67%
+     7    90.00%    89.67%    92.00%    92.00%    89.00%    89.00%
+     9    89.33%    89.00%    90.67%    90.67%    88.00%    88.00%
+    11    88.67%    88.67%    90.33%    90.67%    87.33%    87.33%
+    15    87.33%    88.00%    90.00%    90.33%    86.00%    86.67%
+
+  Melhor configuração: k=1, métrica=manhattan, pesos=uniform
+  Melhor accuracy    : 94.33%
+
+[STAGE 6] Curva k vs accuracy — overfitting e underfitting
+-----------------------------------------------------------------
+
+  k=1: o modelo memoriza o treino (overfitting) — se k=1 dá 100% no treino
+       mas potencialmente menos no teste.
+  k grande: o modelo generaliza mais mas perde detalhes (underfitting).
+  O k óptimo é o ponto de menor erro no conjunto de TESTE.
+
+
+  Métrica Euclidiana — accuracy no teste por k:
+     k     Uniform    Weighted  Observação
+  -----------------------------------------------------------------
+     1      93.00%      93.00%  <-- k mínimo (risco overfitting)
+     3      91.33%      91.00%  
+     5      89.67%      89.67%  
+     7      90.00%      89.67%  
+     9      89.33%      89.00%  
+    11      88.67%      88.67%  
+    15      87.33%      88.00%  <-- k máximo testado (risco underfitting)
+
+[STAGE 7] Conclusão comparativa das métricas de distância
+=================================================================
+
+  RESUMO DE ACCURACY POR MÉTRICA:
+  Configuração                                    Accuracy
+  -----------------------------------------------------------------
+  Melhor (manhattan, k=1, uniform)                  94.33%
+  Manhattan  (k=5, uniform)                         93.67%
+  Euclidiana (k=5, uniform)                         89.67%
+  Chebyshev  (k=5, uniform)                         89.67%
+  Euclidiana (k=5, weighted)                        89.67%
+
+  ANÁLISE PARA DADOS FINANCEIROS:
+
+  Euclidiana — boa escolha para dados bem normalizados onde todas
+  as features contribuem igualmente. Sensível a outliers extremos.
+
+  Manhattan — mais robusta a outliers; preferível quando algumas
+  features têm distribuições assimétricas (como o ROE com recompras).
+
+  Chebyshev — útil quando uma única métrica diferencia claramente
+  as classes (ex: o Beta distingue bem EXCELENTE de MUITO_BOA).
+
+  KNN Ponderado — geralmente superior ao uniform quando as fronteiras
+  entre classes são graduais (ex: RAZOÁVEL vs MUITO_BOA).
+
+  Melhor configuração encontrada: k=1, manhattan, uniform
+  Accuracy: 94.33%
+
+  NOTA IMPORTANTE:
+  A accuracy 100% do KNN com k=1 no dataset sintético deve-se às
+  fronteiras de classe perfeitamente definidas pelo gerador. Com dados
+  reais de mercado, o k óptimo seria provavelmente 5-9 e a accuracy
+  seria inferior — reflectindo a complexidade real dos dados.
+
+=================================================================
+quality_knn_distancias.py END.
+
+Process finished with exit code 0

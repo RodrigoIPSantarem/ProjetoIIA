@@ -1,16 +1,16 @@
 # quality_investor_knn_vs_mlp.py
-# =============================================================================
+
 # IIA — Trabalho Prático
 # Comparação de Modelos: KNN vs MLP para Classificação de Qualidade
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
-# OBJECTIVO DESTE FICHEIRO:
+# OBJETIVO DESTE FICHEIRO:
 #   Comparar dois algoritmos de aprendizagem supervisionada no mesmo dataset:
 #     - KNN (K-Nearest Neighbors) — algoritmo não paramétrico baseado em distância
 #     - MLP (Multilayer Perceptron) — rede neuronal artificial
 #
 #   A comparação é feita com as mesmas divisões treino/teste, permitindo
-#   conclusões directas sobre qual o modelo mais adequado para este problema.
+#   conclusões diretas sobre qual o modelo mais adequado para este problema.
 #
 # PORQUÊ COMPARAR?
 #   Não existe um algoritmo universalmente melhor. A escolha depende:
@@ -38,7 +38,7 @@
 #   STAGE 4 — Avaliar e comparar ambos os modelos
 #   STAGE 5 — Análise de erros (onde cada modelo falha)
 #   STAGE 6 — Conclusão
-# =============================================================================
+
 
 import glob
 import numpy as np
@@ -63,9 +63,9 @@ from quality_investor_classifier import (
 )
 
 
-# =============================================================================
+
 # UTILITÁRIOS DE APRESENTAÇÃO
-# =============================================================================
+
 
 SEP  = "=" * 65
 SEP2 = "-" * 65
@@ -76,7 +76,7 @@ def imprimir_matriz_confusao(cm, titulo="Matriz de Confusão"):
     Imprime uma matriz de confusão de forma legível no terminal.
 
     Linhas = classe real | Colunas = classe prevista pelo modelo.
-    Os valores na diagonal principal são classificações correctas.
+    Os valores na diagonal principal são classificações corretas.
     Valores fora da diagonal são erros — indicam onde o modelo confunde classes.
     """
     print(f"\n  {titulo}:")
@@ -110,9 +110,8 @@ def imprimir_relatorio(y_test, y_pred, nome_modelo):
     return acc
 
 
-# =============================================================================
+
 # STAGE 0 — CARREGAR DATASET
-# =============================================================================
 
 print(SEP)
 print("  KNN vs MLP — Comparação de Modelos | Quality Investor")
@@ -132,13 +131,13 @@ for codigo, count in contagem.items():
     print(f"    {codigo} {CLASS_NAMES[codigo]:12s}: {count:4d}  {barra}")
 
 
-# =============================================================================
+
 # STAGE 1 — PREPARAR DADOS
-# =============================================================================
+
 
 print(f"\n[STAGE 1] A preparar dados...")
 
-X, y, scaler = preparar_dados(df)
+X, y, scaler = preparar_dados(df) # Extrai apenas X e y brutos
 
 # Divisão estratificada: garante que cada classe tem a mesma proporção
 # em treino e teste — importante quando as classes têm tamanhos diferentes
@@ -148,10 +147,14 @@ X_train, X_test, y_train, y_test = model_selection.train_test_split(
     random_state=42,   # semente fixa para reprodutibilidade
     stratify=y         # manter proporção de classes em treino e teste
 )
+# NORMALIZAR APÓS O SPLIT — isto é fundamental!
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
 
 print(f"  Treino : {len(X_train)} amostras (80%)")
 print(f"  Teste  : {len(X_test)} amostras (20%)")
-print(f"  Normalização: StandardScaler (média=0, desvio=1 por feature)")
+print(f"  Normalização: StandardScaler aplicado apenas ao treino")
 
 # Verificar distribuição nas partições
 print("\n  Distribuição no conjunto de TESTE (verificar estratificação):")
@@ -160,9 +163,9 @@ for codigo in range(len(CLASS_NAMES)):
     print(f"    {CLASS_NAMES[codigo]:12s}: {n}")
 
 
-# =============================================================================
+
 # STAGE 2 — TREINAR KNN (vários valores de k)
-# =============================================================================
+
 
 print(f"\n[STAGE 2] A treinar KNN com diferentes valores de k...")
 print(f"  O KNN classifica uma amostra pela classe maioritária dos seus")
@@ -189,25 +192,24 @@ for k in valores_k:
     resultados_knn[k] = {"modelo": knn, "y_pred": y_pred_knn, "accuracy": acc}
     print(f"  KNN (k={k}): accuracy = {acc:.2%}")
 
-# Seleccionar o melhor k
+# Selecionar o melhor k
 melhor_k   = max(resultados_knn, key=lambda k: resultados_knn[k]["accuracy"])
 melhor_knn = resultados_knn[melhor_k]
 print(f"\n  Melhor k: {melhor_k} (accuracy = {melhor_knn['accuracy']:.2%})")
 
 
-# =============================================================================
+
 # STAGE 3 — TREINAR MLP
-# =============================================================================
 
 print(f"\n[STAGE 3] A treinar MLP (Rede Neuronal Artificial)...")
-print(f"  Arquitectura: 12 entradas → (64, 32) ocultas → 5 saídas")
-print(f"  Activação: ReLU | Optimizador: Adam | Early stopping: activo")
+print(f"  Arquitetura: 12 entradas → (64, 32) ocultas → 5 saídas")
+print(f"  Ativação: ReLU | Otimizador: Adam | Early stopping: ativo")
 print()
 
 mlp = MLPClassifier(
-    hidden_layer_sizes=(64, 32),  # duas camadas ocultas: 64 e 32 neurónios
+    hidden_layer_sizes=(128, 64, 32),  # três camadas ocultas: 128, 64 e 32 neurónios
     activation="relu",            # ReLU: f(x) = max(0, x)
-    solver="adam",                # Adam: optimizador adaptativo
+    solver="adam",                # Adam: otimizador adaptativo
     max_iter=1000,                # máximo de épocas de treino
     random_state=42,
     early_stopping=True,          # para se o erro de validação não melhorar
@@ -223,9 +225,8 @@ print(f"  MLP treinado em {mlp.n_iter_} iterações")
 print(f"  MLP accuracy = {acc_mlp:.2%}")
 
 
-# =============================================================================
+
 # STAGE 4 — AVALIAR E COMPARAR
-# =============================================================================
 
 print(f"\n[STAGE 4] Avaliação detalhada dos modelos")
 print(SEP)
@@ -237,9 +238,8 @@ print(f"\n{'='*30} MLP {'='*35}")
 acc_mlp = imprimir_relatorio(y_test, y_pred_mlp, "MLP")
 
 
-# =============================================================================
+
 # STAGE 5 — ANÁLISE DE ERROS
-# =============================================================================
 
 print(f"\n[STAGE 5] Análise de erros — onde cada modelo falha")
 print(SEP2)
@@ -271,9 +271,7 @@ if ambos_erram:
         print(f"  {real:12s}  {knn_:12s}  {mlp_:12s}")
 
 
-# =============================================================================
 # STAGE 6 — CONCLUSÃO COMPARATIVA
-# =============================================================================
 
 print(f"\n[STAGE 6] Conclusão Comparativa")
 print(SEP)
@@ -315,7 +313,7 @@ print(f"""
     As métricas financeiras têm relações não-lineares complexas
     (ex: um ROE de 100% pode ser excelente OU sinal de alavancagem
     excessiva, dependendo do ROIC e Debt/EBITDA). O MLP captura
-    estas interacções melhor do que o KNN, que apenas olha para
+    estas interações melhor do que o KNN, que apenas olha para
     a distância geométrica no espaço de features.
 """)
 

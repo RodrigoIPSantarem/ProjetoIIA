@@ -1,16 +1,15 @@
-# valorizar.py
-# =============================================================================
+# valorizar.txt.py
 # IIA — Trabalho Prático (módulo de suporte pessoal — fora do âmbito da UC)
 # Módulo de Valorização — Protocolo Quality v3.8
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
 # FUNCIONALIDADES:
 #   - Carrega dados de valorização já guardados no JSON da empresa
-#   - Extrai automaticamente do PDF: LPA, VPA, FCF/acção, dividendo, P/L médio
+#   - Extrai automaticamente do PDF: LPA, VPA, FCF/ação, dividendo, P/L médio
 #   - Pede apenas o que faltar (não repete perguntas já respondidas)
 #   - Guarda tudo no JSON para próxima utilização
 #   - Implementa os métodos do Protocolo Secção 8 completos
-# =============================================================================
+
 
 import math
 import json
@@ -19,9 +18,8 @@ import re
 import glob
 
 
-# =============================================================================
 # WACC DINÂMICO
-# =============================================================================
+
 
 PREMIOS_RISCO = {
     "defensivo":   4.0,
@@ -36,9 +34,7 @@ def calcular_wacc(us10y, tipo="normal"):
     return round(max(us10y + PREMIOS_RISCO.get(tipo, 5.5), WACC_MINIMO), 2)
 
 
-# =============================================================================
 # ETAPA A — CÁLCULO
-# =============================================================================
 
 def graham_modificado(lpa, g, us10y):
     if lpa <= 0: return None
@@ -66,9 +62,8 @@ def ddm_gordon(div, k, g):
     return round(div*(1+g/100) / (k/100 - g/100), 2)
 
 
-# =============================================================================
 # ETAPA B — VALIDAÇÃO
-# =============================================================================
+
 
 def numero_graham(lpa, vpa):
     if lpa<=0 or vpa<=0: return None
@@ -87,9 +82,8 @@ def multiplos_sector(lpa, pl_sector):
     return round(lpa*pl_sector, 2)
 
 
-# =============================================================================
+
 # MARGEM DE SEGURANÇA
-# =============================================================================
 
 def preco_justo_agregado(va, vb):
     la = [v for v in va.values() if v and v>0]
@@ -124,9 +118,8 @@ def margem_seguranca(preco_atual, preco_justo):
     }
 
 
-# =============================================================================
+
 # EXTRACÇÃO AUTOMÁTICA DE DADOS DE VALORIZAÇÃO DO TEXTO DOS PDFs
-# =============================================================================
 
 def _num(s):
     """Converte string numérica para float, ignorando vírgulas e %."""
@@ -137,7 +130,7 @@ def _num(s):
 def extrair_dados_valorizacao_de_texto(texto):
     """
     Extrai do texto (PDF/OCR) os dados necessários para valorização:
-    LPA, VPA, FCF por acção, dividendo por acção, P/L actual.
+    LPA, VPA, FCF por ação, dividendo por ação, P/L atual.
 
     Retorna dicionário com os valores encontrados (None se não encontrado).
     """
@@ -169,7 +162,7 @@ def extrair_dados_valorizacao_de_texto(texto):
                 dados["vpa"] = v
                 break
 
-    # FCF por acção
+    # FCF por ação
     for padrao in [
         r"Free Cash Flow Per Share\s+(\d[\d,.]+)\s+(\d[\d,.]+)",
         r"Free Cash Flow Per Share[^\d]*(\d[\d,.]+)",
@@ -182,7 +175,7 @@ def extrair_dados_valorizacao_de_texto(texto):
                 dados["fcf_share"] = v
                 break
 
-    # Dividendo por acção
+    # Dividendo por ação
     for padrao in [
         r"Dividends Per Share\s+(\d[\d,.]+)\s+(\d[\d,.]+)",
         r"Dividends Per Share[^\d]*(\d[\d,.]+)",
@@ -289,9 +282,7 @@ def extrair_dados_valorizacao_de_pdfs(caminhos_pdf):
     return dados_combinados
 
 
-# =============================================================================
 # PERSISTÊNCIA — GUARDAR E CARREGAR DADOS DE VALORIZAÇÃO NO JSON
-# =============================================================================
 
 def _encontrar_json_empresa(nome_empresa):
     """
@@ -376,9 +367,7 @@ def guardar_dados_valorizacao(nome_empresa, dados_val, resultado_val=None):
     return caminho
 
 
-# =============================================================================
-# INPUT INTERACTIVO COM MEMÓRIA
-# =============================================================================
+# INPUT INTERATIVO COM MEMÓRIA
 
 def pedir(label, guardado=None, default=None, minimo=None, maximo=None, ajuda=None):
     """
@@ -411,9 +400,8 @@ def pedir(label, guardado=None, default=None, minimo=None, maximo=None, ajuda=No
         return val
 
 
-# =============================================================================
+
 # MENU PRINCIPAL DE VALORIZAÇÃO
-# =============================================================================
 
 def menu_valorizar(nome_empresa, preco_atual=None, caminhos_pdf=None):
     """
@@ -436,7 +424,7 @@ def menu_valorizar(nome_empresa, preco_atual=None, caminhos_pdf=None):
     if guardado:
         n_guard = sum(1 for v in guardado.values() if v is not None)
         print(f"\n  [OK] {n_guard} dados de valorizacao carregados do JSON.")
-        print("  Confirma com Enter ou escreve novo valor para actualizar.\n")
+        print("  Confirma com Enter ou escreve novo valor para atualizar.\n")
     else:
         print("\n  Nenhum dado de valorização guardado. A pedir tudo.\n")
 
@@ -552,10 +540,10 @@ def menu_valorizar(nome_empresa, preco_atual=None, caminhos_pdf=None):
           "EPV Dinamico":     pj_epv,
           "Multiplos Sector": pj_mult}
 
-    # Preço actual
+    # Preço atual
     if preco_atual is None:
         preco_atual = pedir(
-            "Preco actual da accao",
+            "Preco actual da acao",
             guardado=val("preco_atual"),
             ajuda="Yahoo Finance / stockanalysis.com"
         )
@@ -629,14 +617,13 @@ def menu_valorizar(nome_empresa, preco_atual=None, caminhos_pdf=None):
     return res, ms
 
 
-# =============================================================================
 # PONTO DE ENTRADA STANDALONE
-# =============================================================================
+
 
 if __name__ == "__main__":
     print("=" * 62)
     print("  MÓDULO DE VALORIZAÇÃO — Quality Investor")
-    print("  Usa pelo app: opcao [1] -> analisar -> valorizar")
+    print("  Usa pelo app: opcao [1] -> analisar -> valorizar.txt")
     print("=" * 62)
     print()
 
@@ -676,4 +663,4 @@ if __name__ == "__main__":
     if ms:
         print(f"  Margem: {ms['margem_pct']:+.1f}%  Recomendacao: {ms['recomendacao']}")
         print(f"  Preco alvo (75%): {ms['preco_alvo']}")
-    print("\nvalorizar.py END.")
+    print("\nvalorizar.txt.py END.")

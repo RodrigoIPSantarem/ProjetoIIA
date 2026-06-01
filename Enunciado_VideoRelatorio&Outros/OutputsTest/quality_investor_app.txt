@@ -1,0 +1,46 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\quality_investor_app.py 
+==============================================================
+                QUALITY INVESTOR — A ARRANCAR                 
+==============================================================
+
+  [1/3] A carregar dataset...
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+         1500 amostras | 12 features
+  [2/3] A normalizar e dividir treino/teste...
+  [3/3] A treinar modelo MLP...
+  Treino concluído em 48 iterações
+         Accuracy: 99.33%
+
+==============================================================
+                        Sistema pronto.                       
+==============================================================
+
+  Prima Enter para entrar no menu...
+==============================================================
+        QUALITY INVESTOR — Sistema de Apoio a Decisao         
+==============================================================
+
+  Modelo MLP activo | Accuracy: 99.33%
+
+  --- MODELOS DE MACHINE LEARNING ---
+  [1] Analisar empresa (classificacao ML)
+      Kill switches + KNN/MLP + decisao final
+
+  [2] Modelos de ML
+      Estatisticas MLP | Comparacao KNN vs MLP | Distancias
+
+  [3] Dataset
+      Gerar | Analise de qualidade | Data augmentation
+
+  [4] Extras (fora do ambito da UC)
+      Valorizar empresa | Extrair dados de PDF/imagem
+
+  [5] Sair
+
+--------------------------------------------------------------
+  Opcao [1-5]: 5
+
+  Quality Investor encerrado.
+
+
+Process finished with exit code 0

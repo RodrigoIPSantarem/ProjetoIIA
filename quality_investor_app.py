@@ -1,5 +1,5 @@
 # quality_investor_app.py
-# =============================================================================
+
 # IIA — Trabalho Prático | Ponto de Entrada Único do Sistema
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
@@ -7,13 +7,13 @@
 #
 # MENU PRINCIPAL:
 #   [1] ANALISAR EMPRESA
-#         [1.1] Input manual  [1.2] Seleccionar JSON  [1.3] Extrair de PDF/imagem
+#         [1.1] Input manual  [1.2] Selecionar JSON  [1.3] Extrair de PDF/imagem
 #   [2] GERIR DATASET
 #         [2.1] Gerar novo dataset  [2.2] Ver estatísticas
 #   [3] MODELOS DE ML
 #         [3.1] Estatísticas MLP   [3.2] Comparação KNN vs MLP
 #   [4] SAIR
-# =============================================================================
+
 
 import sys, os, json, glob
 import numpy as np
@@ -22,21 +22,21 @@ from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.neighbors import KNeighborsClassifier
 
 from quality_investor_classifier import (
-    carregar_dataset_mais_recente, preparar_dados, treinar_modelo,
+    carregar_dataset_mais_recente, preparar_dados, normalizar_dados, treinar_modelo, # ← faltava normalizar_dados
     aplicar_kill_switches, gerar_decisao_final,
     CLASS_NAMES, FEATURE_NAMES,
 )
 
-# =============================================================================
+
 # ESTADO GLOBAL DA SESSÃO
-# =============================================================================
+
 class Estado:
     modelo=None; scaler=None; X_test=None; y_test=None; accuracy=None; df=None
 E = Estado()
 
-# =============================================================================
+
 # UTILITÁRIOS DE APRESENTAÇÃO
-# =============================================================================
+
 L = 62
 def sep(c="="): print(c*L)
 def tit(t):
@@ -48,9 +48,9 @@ def barra(p,w=24): return "["+"#"*int(p*w)+"."*(w-int(p*w))+"]"
 def sim_cls(n): return {"REJEITADA":"[X]","FRACA":"[-]","RAZOAVEL":"[~]",
                          "MUITO_BOA":"[+]","EXCELENTE":"[*]"}.get(n,"[ ]")
 
-# =============================================================================
+
 # CAMPOS DE INPUT
-# =============================================================================
+
 CAMPOS = [
     {"k":"pe_ratio",        "l":"P/L (Price-to-Earnings)",              "mn":0.0,  "mx":200.0,"t":"float","a":"Ex: 25.0  |  Tech:15-30  Banca:8-12"},
     {"k":"roe",             "l":"ROE — Return on Equity (%)",            "mn":-100.,"mx":200.0,"t":"float","a":"Ex: 18.5  |  Bom:>15%  Fraco:<8%"},
@@ -61,9 +61,9 @@ CAMPOS = [
     {"k":"revenue_growth",  "l":"Crescimento de Receita anual (%)",       "mn":-50.0,"mx":200.0,"t":"float","a":"Ex: 12.0  |  Negativo = empresa em declinio"},
     {"k":"fcf_positive",    "l":"Free Cash Flow positivo? (1=Sim 0=Nao)","mn":0,    "mx":1,    "t":"int",  "a":"FCF = Caixa Operacional - CapEx"},
     {"k":"fco_negative_yrs","l":"Anos consecutivos de FCO negativo",      "mn":0,    "mx":20,   "t":"int",  "a":"Kill Switch se >= 2 anos (v3.6)"},
-    {"k":"shares_dilution", "l":"Diluicao de accoes em 3 anos (%)",       "mn":-50.0,"mx":100.0,"t":"float","a":"Kill Switch:>10%  Negativo=recompras(bom)"},
+    {"k":"shares_dilution", "l":"Diluicao de acoes em 3 anos (%)",       "mn":-50.0,"mx":100.0,"t":"float","a":"Kill Switch:>10%  Negativo=recompras(bom)"},
     {"k":"moat_score",      "l":"Moat Score (0=Nenhum 1=Narrow 2=Wide)", "mn":0,    "mx":2,    "t":"int",  "a":"Switching/Network/Intangibles/CostAdv/Scale"},
-    {"k":"goodwill_ratio",  "l":"Goodwill / Activos Totais (%)",          "mn":0.0,  "mx":100.0,"t":"float","a":"Kill Switch:>50%  Risco de impairment"},
+    {"k":"goodwill_ratio",  "l":"Goodwill / Ativos Totais (%)",          "mn":0.0,  "mx":100.0,"t":"float","a":"Kill Switch:>50%  Risco de impairment"},
 ]
 
 def pedir_val(c):
@@ -88,23 +88,82 @@ def pedir_nome():
         if n: return n
         print("  [ERRO] Nome vazio.")
 
-# =============================================================================
+
 # APRESENTAÇÃO DE RESULTADO
-# =============================================================================
+
+def _interpretar_metrica(chave, valor):
+    """Devolve uma nota interpretativa para cada métrica financeira."""
+    notas = {
+        "pe_ratio":        lambda v: "sem informacao" if v <= 0 else ("baixo — potencialmente subavaliada" if v < 15 else ("razoavel" if v < 25 else ("elevado" if v < 40 else "muito elevado — cuidado"))),
+        "roe":             lambda v: "negativo — empresa destroi valor" if v < 0 else ("fraco (<9%)" if v < 9 else ("razoavel (9-14%)" if v < 15 else ("bom (15-20%)" if v < 20 else ("excelente (>20%)" if v < 60 else "muito alto — verificar recompras")))),
+        "roic":            lambda v: "negativo" if v < 0 else ("fraco (<8%)" if v < 8 else ("razoavel (8-15%)" if v < 15 else "bom (>15%) — boa alocacao de capital")),
+        "net_margin":      lambda v: "negativo — empresa com prejuizo" if v < 0 else ("fraca (<5%)" if v < 5 else ("razoavel (5-15%)" if v < 15 else "boa (>15%)")),
+        "debt_ebitda":     lambda v: "excelente — quase sem divida" if v < 1 else ("saudavel (<2x)" if v < 2 else ("aceitavel (2-3x)" if v < 3 else ("elevado (3-4x)" if v < 4 else "KILL SWITCH: >4x — divida excessiva"))),
+        "beta":            lambda v: "muito baixa volatilidade (<0.7)" if v < 0.7 else ("baixa volatilidade — alta convicao" if v < 1.0 else ("mercado (=1.0)" if v < 1.2 else ("acima do mercado" if v < 1.5 else "KILL SWITCH: >1.5 — muito volatil"))),
+        "revenue_growth":  lambda v: "negativo — empresa a encolher" if v < 0 else ("estagnado (<2%)" if v < 2 else ("moderado (2-10%)" if v < 10 else "forte (>10%)")),
+        "fcf_positive":    lambda v: "SIM — gera caixa livre" if v >= 1 else "NAO — nao gera caixa livre",
+        "fco_negative_yrs":lambda v: "zero anos — FCO sempre positivo" if v == 0 else ("1 ano negativo — atencao" if v == 1 else ("KILL SWITCH: >= 2 anos consecutivos negativos" if v >= 2 else "")),
+        "shares_dilution": lambda v: "recompras — sinal positivo para accionistas" if v < 0 else ("diluicao minima (<3%)" if v < 3 else ("diluicao moderada (3-10%)" if v < 10 else "KILL SWITCH: >10% — diluicao excessiva")),
+        "moat_score":      lambda v: "Sem Moat — sem vantagem competitiva" if v == 0 else ("Narrow Moat — vantagem moderada" if v == 1 else "Wide Moat — vantagem competitiva forte e duradoura"),
+        "goodwill_ratio":  lambda v: "baixo (<20%) — balanco solido" if v < 20 else ("moderado (20-50%)" if v < 50 else "KILL SWITCH: >50% — risco de imparidade"),
+    }
+    fn = notas.get(chave)
+    return fn(valor) if fn else ""
+
 def mostrar_resultado(nome, metricas):
     rej, razoes = aplicar_kill_switches(metricas)
     sep(); print(f"  RESULTADO: {nome}"); sep()
 
+    # ── DADOS ANALISADOS ────────────────────────────────────────────
+    print("\n  DADOS ANALISADOS")
+    sep("-")
+    labels = {
+        "pe_ratio":         "PE Ratio              ",
+        "roe":              "ROE                   ",
+        "roic":             "ROIC                  ",
+        "net_margin":       "Margem Liquida        ",
+        "debt_ebitda":      "Divida / EBITDA       ",
+        "beta":             "Beta                  ",
+        "revenue_growth":   "Crescimento Receita   ",
+        "fcf_positive":     "FCF Positivo          ",
+        "fco_negative_yrs": "FCO Neg. Consecutivos ",
+        "shares_dilution":  "Diluicao Acoes (3a)  ",
+        "moat_score":       "Moat Score            ",
+        "goodwill_ratio":   "Goodwill / Ativos    ",
+    }
+    unidades = {
+        "pe_ratio": "x", "roe": "%", "roic": "%", "net_margin": "%",
+        "debt_ebitda": "x", "beta": "", "revenue_growth": "%",
+        "fcf_positive": "", "fco_negative_yrs": " anos",
+        "shares_dilution": "%", "moat_score": "", "goodwill_ratio": "%",
+    }
+    for chave in FEATURE_NAMES:
+        val   = metricas.get(chave, 0)
+        label = labels.get(chave, chave)
+        uni   = unidades.get(chave, "")
+        nota  = _interpretar_metrica(chave, val)
+        # Formatar valor
+        if isinstance(val, float):
+            val_str = f"{val:>8.2f}{uni}"
+        else:
+            val_str = f"{val:>8}{uni}"
+        # Destacar kill switches
+        ks_flag = "  [!]" if "KILL SWITCH" in nota else "     "
+        print(f"  {label}: {val_str}   {nota}{ks_flag}")
+    sep("-")
+
+    # ── CAMADA 1 ─────────────────────────────────────────────────────
     print("\n  CAMADA 1 — Kill Switches")
     sep("-")
     if rej:
         print("  Estado : REPROVADA")
         for r in razoes: print(f"  [KS] {r}")
         print(); sep()
-        print("  ACCAO FINAL: NAO INVESTIR"); sep(); return
+        print("  ACAO FINAL: NAO INVESTIR"); sep(); return
 
-    print("  Estado : PASSOU")
+    print("  Estado : PASSOU (todos os 5 kill switches OK)")
 
+    # ── CAMADA 2 ─────────────────────────────────────────────────────
     print("\n  CAMADA 2 — Modelo ML (MLP)")
     sep("-")
     x      = np.array([[metricas.get(f,0) for f in FEATURE_NAMES]])
@@ -117,19 +176,20 @@ def mostrar_resultado(nome, metricas):
         m = " <-- prevista" if i==cl else ""
         print(f"    {n2:12s} {barra(p)} {p:5.1%}{m}")
 
+    # ── CAMADA 3 ─────────────────────────────────────────────────────
     print("\n  CAMADA 3 — Decisao Final")
     sep("-")
     d = gerar_decisao_final(cl, metricas)
-    print(f"  Accao         : {d['accao']}")
+    print(f"  Acao         : {d['accao']}")
     print(f"  Limite posicao: {d['limite_posicao']} do portfolio")
     print(f"  Justificacao  : {d['justificacao']}")
-    if d["accao"]=="COMPRAR":
+    if d["acAWao"]=="COMPRAR":
         print("\n  Para calcular o Preco Justo: menu [4] -> Valorizar empresa.")
     sep()
 
-# =============================================================================
+
 # LISTAR JSONs
-# =============================================================================
+
 def listar_jsons():
     cands = glob.glob("*.json")+glob.glob("exemplos/*.json")+glob.glob("exemplo_*.json")
     res = []
@@ -142,14 +202,13 @@ def listar_jsons():
         except: res.append({"c":c,"tk":"","nm":os.path.basename(c),"dt":"","v":0})
     return res
 
-# =============================================================================
+
 # MENU 1 — ANALISAR EMPRESA
-# =============================================================================
 def menu_analisar():
     while True:
         cab("ANALISAR EMPRESA")
         print("\n  [1] Input manual (campo a campo)")
-        print("  [2] Seleccionar empresa (JSON)")
+        print("  [2] Selecionar empresa (JSON)")
         print("  [3] Extrair dados de PDF ou imagem")
         print("  [0] Voltar\n"); sep("-")
         op = input("  Opcao: ").strip()
@@ -537,9 +596,9 @@ def _processar_e_analisar(caminhos):
         print("\n  [ERRO] extrair_financeiros.py nao encontrado.")
     pausa()
 
-# =============================================================================
+
 # VALORIZAÇÃO (módulo de suporte pessoal)
-# =============================================================================
+
 
 def _oferecer_valorizacao(nome_empresa):
     """
@@ -555,14 +614,14 @@ def _oferecer_valorizacao(nome_empresa):
         from valorizar import menu_valorizar
         menu_valorizar(nome_empresa)
     except ImportError:
-        print("  [ERRO] valorizar.py nao encontrado na pasta do projecto.")
+        print("  [ERRO] valorizar.txt.py nao encontrado na pasta do projecto.")
     except KeyboardInterrupt:
         print("\n  Valorizacao cancelada.")
 
 
-# =============================================================================
+
 # MENU 2 — GERIR DATASET
-# =============================================================================
+
 def menu_dataset_completo():
     while True:
         cab("DATASET")
@@ -579,7 +638,7 @@ def menu_dataset_completo():
 
 def gerar_dataset():
     cab("GERAR DATASET")
-    print("\n  Gera 380 empresas sinteticas e re-treina o modelo.")
+    print("\n  Gera 1500 empresas sinteticas e re-treina o modelo.")
     if input("\n  Confirmas? [s/n]: ").strip().lower()!="s": return
     try:
         import generate_dataset as gd, importlib; importlib.reload(gd)
@@ -609,9 +668,9 @@ def stats_dataset():
         print(f"  {ft:25s} {desc.loc['min',ft]:8.2f} {desc.loc['mean',ft]:8.2f} {desc.loc['max',ft]:8.2f}")
     pausa()
 
-# =============================================================================
+
 # MENU 3 — MODELOS DE ML
-# =============================================================================
+
 def menu_modelos_completo():
     while True:
         cab("MODELOS DE ML")
@@ -629,9 +688,9 @@ def menu_modelos_completo():
 def stats_mlp():
     cab("ESTATISTICAS DO MLP")
     m = E.modelo
-    print(f"\n  Arquitectura  : 12 entradas -> (64,32) -> 5 saidas")
-    print(f"  Activacao     : ReLU")
-    print(f"  Optimizador   : Adam")
+    print(f"\n  Arquitetura  : 12 entradas -> (128,64,32) -> 5 saidas")
+    print(f"  Ativacao     : ReLU")
+    print(f"  Otimizador   : Adam")
     print(f"  Iteracoes     : {m.n_iter_}")
     print(f"  Accuracy      : {E.accuracy:.2%}")
     print(f"  Amostras teste: {len(E.y_test)}")
@@ -646,7 +705,12 @@ def knn_vs_mlp():
     cab("KNN vs MLP")
     print("\n  A treinar KNN com varios valores de k...\n")
     X, y, _ = preparar_dados(E.df)
-    Xtr,Xte,ytr,yte = model_selection.train_test_split(X,y,test_size=0.20,random_state=42,stratify=y)
+    # SPLIT ANTES DA NORMALIZAÇÃO
+    Xtr_raw, Xte_raw, ytr, yte = model_selection.train_test_split(
+        X, y, test_size=0.20, random_state=42, stratify=y
+    )
+    # NORMALIZAR APÓS O SPLIT
+    Xtr, Xte, _ = normalizar_dados(Xtr_raw, Xte_raw)
 
     res_knn = {}
     for k in [1,3,5,7,9]:
@@ -702,9 +766,8 @@ def _cm(cm):
         print(f"  {CLASS_NAMES[i][:8]:10s}  "+"  ".join(f"{v:>5}" for v in row))
 
 
-# =============================================================================
 # MENU 4 — EXTRAS (fora do âmbito da UC)
-# =============================================================================
+
 
 def menu_extras():
     while True:
@@ -727,7 +790,7 @@ def _valorizar_do_menu():
     if not js:
         print("\n  Nenhuma empresa carregada. Analisa primeiro na opcao [1].")
         pausa(); return
-    print("\n  Selecciona a empresa a valorizar:\n")
+    print("\n  Selecciona a empresa a valorizar.txt:\n")
     for i,item in enumerate(js,1):
         tk = f"[{item['tk']}]" if item['tk'] else "[---]"
         print(f"    [{i}] {tk:8s} {item['nm'][:40]}")
@@ -745,15 +808,15 @@ def _valorizar_do_menu():
         from valorizar import menu_valorizar
         menu_valorizar(d.get("nome","Empresa"))
     except ImportError:
-        print("  [ERRO] valorizar.py nao encontrado.")
+        print("  [ERRO] valorizar.txt.py nao encontrado.")
     except KeyboardInterrupt:
         print("\n  Cancelado.")
     pausa()
 
 
-# =============================================================================
+
 # FUNÇÕES DE ANÁLISE DE DATASET E AUGMENTATION (chamadas pelo menu [3])
-# =============================================================================
+
 
 def analise_qualidade():
     """Corre o script de análise de qualidade do dataset."""
@@ -799,9 +862,11 @@ def knn_distancias_rapido():
     from sklearn.metrics   import accuracy_score
     from sklearn           import model_selection
 
-    X,y,sc2 = preparar_dados(E.df)
-    Xtr,Xte,ytr,yte = model_selection.train_test_split(
-        X,y,test_size=0.20,random_state=42,stratify=y)
+    X, y, _ = preparar_dados(E.df)
+    Xtr_raw, Xte_raw, ytr, yte = model_selection.train_test_split(
+        X, y, test_size=0.20, random_state=42, stratify=y
+    )
+    Xtr, Xte, _ = normalizar_dados(Xtr_raw, Xte_raw)
 
     configs = [
         ("Euclidiana k=1",  1, "minkowski", 2, "uniform"),
@@ -834,16 +899,23 @@ def knn_distancias_rapido():
     print("  Para analise completa: py quality_knn_distancias.py")
     pausa()
 
-# =============================================================================
+
 # ARRANQUE
-# =============================================================================
+
 def re_treinar(df=None):
-    if df is None: df = carregar_dataset_mais_recente(pasta="datasets")
+    if df is None:
+        df = carregar_dataset_mais_recente(pasta="datasets")
     E.df = df
-    X,y,sc = preparar_dados(df)
-    Xtr,Xte,ytr,yte = model_selection.train_test_split(X,y,test_size=0.20,random_state=42,stratify=y)
-    mod = treinar_modelo(Xtr,ytr)
-    E.modelo=mod; E.scaler=sc; E.X_test=Xte; E.y_test=yte
+    X, y, _ = preparar_dados(df)
+    Xtr, Xte, ytr, yte = model_selection.train_test_split(
+        X, y, test_size=0.20, random_state=42, stratify=y
+    )
+    Xtr, Xte, scaler = normalizar_dados(Xtr, Xte)  # ← 'scaler', não 'sc'
+    mod = treinar_modelo(Xtr, ytr)
+    E.modelo = mod
+    E.scaler = scaler           # ← usar 'scaler'
+    E.X_test = Xte
+    E.y_test = yte
     E.accuracy = accuracy_score(yte, mod.predict(Xte))
 
 def arrancar():
@@ -866,9 +938,9 @@ def arrancar():
     print("  Sistema pronto.".center(L)); sep()
     pausa("\n  Prima Enter para entrar no menu...")
 
-# =============================================================================
+
 # MENU PRINCIPAL
-# =============================================================================
+
 def menu_principal():
     while True:
         os.system("cls" if os.name=="nt" else "clear")

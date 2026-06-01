@@ -1,0 +1,17 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\valorizar.py
+==============================================================
+  MÓDULO DE VALORIZAÇÃO — Quality Investor
+  Usa pelo app: opcao [1] -> analisar -> valorizar
+==============================================================
+
+  Demo NVO — WACC: 8.3%
+  Etapa A: {'Graham Modificado': 470.13, 'DCF Simplificado': 488.15, 'DDM Gordon': None}
+  Etapa B: {'Numero Graham': 150.36, 'Reversao Media': 690.9, 'EPV Dinamico': 277.47, 'Multiplos Sector': 575.75}
+  Preco Justo: 479.14
+  Divergencia: 11.6%  Red Flag: False
+  Margem: +89.4%  Recomendacao: COMPRAR JA
+  Preco alvo (75%): 359.36
+
+valorizar.py END.
+
+Process finished with exit code 0

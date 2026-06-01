@@ -1,13 +1,13 @@
 # quality_dataset_analysis.py
-# =============================================================================
+
 # IIA — Trabalho Prático
 # Análise de Qualidade do Dataset — Protocolo Quality Investor
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
-# OBJECTIVO:
+# OBJETIVO:
 #   Demonstrar a dimensão "Qualidade de Dados" do programa da UC:
 #     - Qualidade de dados: distribuição, outliers, valores em falta
-#     - Limpeza de dados: detecção e tratamento de anomalias
+#     - Limpeza de dados: deteção e tratamento de anomalias
 #     - Data pipeline: sequência de transformações antes do treino
 #     - Construção de datasets: justificação das decisões de design
 #     - Reserva de amostras: validação da estratificação
@@ -25,7 +25,7 @@
 #   STAGE 4 — Qualidade do data pipeline (normalização)
 #   STAGE 5 — Validação da reserva de amostras (estratificação)
 #   STAGE 6 — Conclusão e recomendações
-# =============================================================================
+
 
 import numpy as np
 import pandas as pd
@@ -42,9 +42,9 @@ SEP  = "=" * 65
 SEP2 = "-" * 65
 
 
-# =============================================================================
+
 # STAGE 0 — CARREGAR DATASET
-# =============================================================================
+
 
 print(SEP)
 print("  ANÁLISE DE QUALIDADE DO DATASET — Quality Investor")
@@ -62,9 +62,9 @@ print(f"  Número de classes : {n_classes}")
 print(f"  Colunas           : {list(df.columns)}")
 
 
-# =============================================================================
+
 # STAGE 1 — DISTRIBUIÇÃO DE CLASSES (balanceamento do dataset)
-# =============================================================================
+
 
 print(f"\n[STAGE 1] Distribuição de classes — balanceamento")
 print(SEP2)
@@ -99,9 +99,9 @@ else:
     print(f"  [OK] Ratio <= 3x — dataset razoavelmente equilibrado.")
 
 
-# =============================================================================
+
 # STAGE 2 — ANÁLISE DE FEATURES (estatísticas descritivas e outliers)
-# =============================================================================
+
 
 print(f"\n[STAGE 2] Análise de features — estatísticas e outliers")
 print(SEP2)
@@ -149,9 +149,9 @@ else:
     print(f"  [AVISO] {nans} valores em falta — requerem tratamento antes do treino")
 
 
-# =============================================================================
+
 # STAGE 3 — CORRELAÇÕES ENTRE FEATURES
-# =============================================================================
+
 
 print(f"\n[STAGE 3] Correlações entre features")
 print(SEP2)
@@ -195,9 +195,9 @@ for feat, r in corr_target.items():
     print(f"  {feat:25s} {r:14.3f}  {nivel}")
 
 
-# =============================================================================
+
 # STAGE 4 — DATA PIPELINE (normalização e transformações)
-# =============================================================================
+
 
 print(f"\n[STAGE 4] Data pipeline — normalização")
 print(SEP2)
@@ -236,9 +236,9 @@ print(f"  maior (ex: roe até 120%) dominariam sobre features menores (ex: beta 
 print(f"  O StandardScaler coloca todas na mesma escala antes do cálculo.")
 
 
-# =============================================================================
+
 # STAGE 5 — VALIDAÇÃO DA RESERVA DE AMOSTRAS (estratificação)
-# =============================================================================
+
 
 print(f"\n[STAGE 5] Validação da reserva de amostras")
 print(SEP2)
@@ -276,9 +276,9 @@ print(f"  Importância: sem estratificação, o modelo poderia não ver nenhuma"
 print(f"  amostra EXCELENTE no teste (só 40 num dataset de 380).")
 
 
-# =============================================================================
+
 # STAGE 6 — CONCLUSÃO E RECOMENDAÇÕES
-# =============================================================================
+
 
 print(f"\n[STAGE 6] Conclusão e recomendações")
 print(SEP)

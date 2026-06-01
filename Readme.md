@@ -1,9 +1,8 @@
-================================================================================
+
  QUALITY INVESTOR — Sistema de Apoio à Decisão de Investimento
  IIA — Trabalho Prático 2025/2026
  Rodrigo Silva (240000762)  |  Guilherme Caçador (240000675)
  ESGTS / IPS  |  Prof. Artur Marques
-================================================================================
 
 DESCRIÇÃO
 ---------
@@ -25,7 +24,7 @@ COMO CORRER (ordem obrigatória)
 --------------------------------
   PASSO 1 — Gerar o dataset de treino (correr uma vez)
     python generate_dataset.py
-    → Cria a pasta datasets/ com o CSV e JSON de 380 empresas fictícias
+    → Cria a pasta datasets/ com o CSV e JSON de 1500 empresas fictícias
 
   PASSO 2 — Interface interactiva (uso normal do sistema)
     python quality_investor_app.py
@@ -48,7 +47,7 @@ FICHEIROS JSON DE DEMONSTRAÇÃO (usar na opção [2] da app)
   exemplo_kill_switch_fco.json   → REJEITADA: FCO negativo 3 anos
   exemplo_kill_switch_divida.json→ REJEITADA: Dívida/EBITDA = 5.8x
 
-  Na opção [2], introduz o caminho exacto do ficheiro.
+  Na opção [2], introduz o caminho exato do ficheiro.
   Exemplo:  exemplo_microsoft.json
 
 
@@ -56,7 +55,7 @@ ESTRUTURA DE FICHEIROS
 ----------------------
   generate_dataset.py             Gerador do dataset sintético
   quality_investor_classifier.py  Pipeline ML: kill switches + MLP + avaliação
-  quality_investor_app.py         Interface interactiva com menu
+  quality_investor_app.py         Interface interativa com menu
   gerar_enunciado_e_exemplos.py   Gera o enunciado PDF e os JSONs de demo
   enunciado.pdf                   Documento de enunciado do trabalho
   exemplo_*.json                  Empresas de demonstração
@@ -68,8 +67,7 @@ CONCEITOS DE IIA APLICADOS
   - Aprendizagem supervisionada (classificação multiclasse, 5 classes)
   - Redes neuronais artificiais (MLPClassifier — sklearn)
   - Pré-processamento: normalização com StandardScaler
-  - Avaliação: accuracy ~98.7%, classification report, matriz de confusão
+  - Avaliação: accuracy, classification report, matriz de confusão
   - Sistemas baseados em regras (kill switches determinísticos)
   - Qualidade de dados e construção de datasets
 
-================================================================================

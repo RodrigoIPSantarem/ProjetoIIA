@@ -1,0 +1,24 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\test_leakage.py 
+============================================================
+TESTE PARA VERIFICAR DATA LEAKAGE
+============================================================
+
+Shape de X: (100, 12)
+Tipo de X: <class 'numpy.ndarray'>
+
+Estatísticas de X (deve parecer dados BRUTOS, não normalizados):
+  Média: 2.9805
+  Desvio padrão: 9.7160
+  Mínimo: -32.41
+  Máximo: 39.53
+
+------------------------------------------------------------
+ANÁLISE:
+✅ CORRETO: Os dados NÃO estão normalizados (valores brutos)
+    preparar_dados apenas extrai X e y, sem normalizar.
+    → Não há data leakage aqui
+
+============================================================
+Teste concluído
+
+Process finished with exit code 0

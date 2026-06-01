@@ -1,0 +1,54 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\generate_dataset.py 
+=================================================================
+GERADOR DE DATASET — Sistema Quality Investor
+=================================================================
+
+A gerar amostras por classe...
+  REJEITADA   : 474 amostras geradas
+  FRACA       : 316 amostras geradas
+  RAZOAVEL    : 316 amostras geradas
+  MUITO_BOA   : 237 amostras geradas
+  EXCELENTE   : 157 amostras geradas
+
+Total de amostras: 1500
+
+Distribuição de classes:
+  0 REJEITADA   :  474  ######################################################################################################################
+  1 FRACA       :  316  ###############################################################################
+  2 RAZOAVEL    :  316  ###############################################################################
+  3 MUITO_BOA   :  237  ###########################################################
+  4 EXCELENTE   :  157  #######################################
+
+Dataset CSV guardado em: datasets/quality_dataset_20260525_163250.csv
+Dataset JSON guardado em: datasets/quality_dataset_20260525_163250.json
+
+--- AMOSTRA: 2 empresas de cada classe ---
+
+[0] REJEITADA
+ pe_ratio    roe  beta  debt_ebitda  moat_score  fco_negative_yrs
+    18.03 -25.52  0.83         3.38           0                 0
+    24.48  14.50  0.91         2.28           1                 4
+
+[1] FRACA
+ pe_ratio  roe  beta  debt_ebitda  moat_score  fco_negative_yrs
+    39.39 7.33  1.21         2.94           0                 1
+    19.46 2.56  1.35         3.69           0                 1
+
+[2] RAZOAVEL
+ pe_ratio   roe  beta  debt_ebitda  moat_score  fco_negative_yrs
+    20.34 12.85  0.89         1.51           0                 0
+    18.54 11.32  1.17         2.61           1                 0
+
+[3] MUITO_BOA
+ pe_ratio   roe  beta  debt_ebitda  moat_score  fco_negative_yrs
+    23.72 21.86  0.84         1.72           2                 0
+    21.12 16.13  0.78         1.82           1                 0
+
+[4] EXCELENTE
+ pe_ratio   roe  beta  debt_ebitda  moat_score  fco_negative_yrs
+    12.94 69.80  0.96         1.49           2                 0
+    17.82 27.84  0.75         1.17           2                 0
+
+__main__ END.
+
+Process finished with exit code 0

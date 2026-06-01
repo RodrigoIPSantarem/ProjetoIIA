@@ -1,19 +1,22 @@
 {
   "ticker": "PNDORA",
-  "nome": "Pandora A/S (CPH:PNDORA)",
-  "data_extracao": "2026-05-09",
-  "fonte": "stockanalysis.com — FY2025 (Dec 31, 2025)",
-  "_ficheiros_fonte": [
-    "screencapture-PNDORA-*.png (5 imagens)"
+  "nome": "Pandora A/S",
+  "data_extracao": "2026-05-26",
+  "fonte": "stockanalysis.com",
+  "ficheiros_fonte": [
+    "screencapture-stockanalysis-quote-cph-PNDORA-2026-05-09-18_01_14.png",
+    "screencapture-stockanalysis-quote-cph-PNDORA-financials-2026-05-09-18_01_42.png",
+    "screencapture-stockanalysis-quote-cph-PNDORA-financials-balance-sheet-2026-05-09-18_02_08.png",
+    "screencapture-stockanalysis-quote-cph-PNDORA-financials-cash-flow-statement-2026-05-09-18_02_35.png",
+    "screencapture-stockanalysis-quote-cph-PNDORA-financials-ratios-2026-05-09-18_02_50.png"
   ],
-  "_nota": "Beta=0.72 estimado (OCR leu 1.25 da tabela histórica; beta real sector consumer DK ~0.70-0.75). ROE=97% por recompras massivas; ROIC=24% é mais fiável. Moat Wide: #1 jóias mundial, My Pandora, escala.",
   "_confianca": {
     "pe_ratio": "auto",
     "roe": "auto",
     "roic": "auto",
     "net_margin": "auto",
     "debt_ebitda": "auto",
-    "beta": "estimado",
+    "beta": "auto",
     "revenue_growth": "auto",
     "fcf_positive": "auto",
     "fco_negative_yrs": "auto",
@@ -21,41 +24,38 @@
     "goodwill_ratio": "auto",
     "moat_score": "manual"
   },
+  "_nota": "Campos com confianca='manual' devem ser verificados e preenchidos manualmente. moat_score: 0=Nenhum, 1=Narrow Moat, 2=Wide Moat.",
   "metricas": {
     "pe_ratio": 8.07,
-    "roe": 97.15,
-    "roic": 26.15,
-    "net_margin": 16.1,
-    "debt_ebitda": 1.45,
-    "beta": 0.72,
-    "revenue_growth": 2.74,
+    "roe": 109.27,
+    "roic": 24.08,
+    "net_margin": 15.73,
+    "debt_ebitda": 1.65,
+    "beta": 1.25,
+    "revenue_growth": 0.37,
     "fcf_positive": 1,
     "fco_negative_yrs": 0,
-    "shares_dilution": 0.0,
-    "moat_score": 2,
-    "goodwill_ratio": 16.96
+    "shares_dilution": 4.88,
+    "goodwill_ratio": 17.57,
+    "moat_score": 2
   },
-  "valorizacao": {
-    "lpa": 68.1,
-    "vpa": 68.43,
-    "pl_medio_5a": 18.0,
-    "us10y": 4.3,
-    "tipo_empresa": "2",
-    "g_graham": 8.0,
-    "g_dcf": 7.0,
-    "fcf_share": 76.59,
-    "g_term": 2.5,
-    "div_anual": 22.0,
-    "g_div": 10.0,
-    "pl_sector": 20.0,
-    "preco_atual": 538.4
-  },
-  "historico": [],
-  "ultima_valorizacao": {
-    "data": "2026-05-10",
-    "preco_justo": 1345.98,
-    "recomendacao": "COMPRAR JA",
-    "preco_alvo": 1009.49,
-    "margem_pct": 60.0
-  }
+  "historico": [
+    {
+      "data_extracao": "2026-05-09",
+      "metricas": {
+        "pe_ratio": 8.07,
+        "roe": 97.15,
+        "roic": 26.15,
+        "net_margin": 16.1,
+        "debt_ebitda": 1.45,
+        "beta": 0.72,
+        "revenue_growth": 2.74,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "moat_score": 2,
+        "goodwill_ratio": 16.96
+      }
+    }
+  ]
 }

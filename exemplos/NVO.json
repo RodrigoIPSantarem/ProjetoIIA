@@ -1,7 +1,7 @@
 {
   "ticker": "NVO",
   "nome": "Novo Nordisk A/S",
-  "data_extracao": "2026-05-19",
+  "data_extracao": "2026-05-26",
   "fonte": "stockanalysis.com",
   "ficheiros_fonte": [
     "nvo1.pdf",
@@ -21,7 +21,7 @@
     "fcf_positive": "auto",
     "fco_negative_yrs": "auto",
     "shares_dilution": "auto",
-    "goodwill_ratio": "manual",
+    "goodwill_ratio": "auto",
     "moat_score": "manual"
   },
   "_nota": "Campos com confianca='manual' devem ser verificados e preenchidos manualmente. moat_score: 0=Nenhum, 1=Narrow Moat, 2=Wide Moat.",
@@ -36,7 +36,7 @@
     "fcf_positive": 1,
     "fco_negative_yrs": 0,
     "shares_dilution": 0.2,
-    "goodwill_ratio": 0.0,
+    "goodwill_ratio": 3.55,
     "moat_score": 2
   },
   "historico": [
@@ -55,6 +55,57 @@
         "shares_dilution": 0.0,
         "moat_score": 2,
         "goodwill_ratio": 3.55
+      }
+    },
+    {
+      "data_extracao": "2026-05-19",
+      "metricas": {
+        "pe_ratio": 10.78,
+        "roe": 61.42,
+        "roic": 22.83,
+        "net_margin": 37.2,
+        "debt_ebitda": 0.86,
+        "beta": 0.35,
+        "revenue_growth": 8.13,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.2,
+        "goodwill_ratio": 0.0,
+        "moat_score": 2
+      }
+    },
+    {
+      "data_extracao": "2026-05-25",
+      "metricas": {
+        "pe_ratio": 10.78,
+        "roe": 61.42,
+        "roic": 22.83,
+        "net_margin": 37.2,
+        "debt_ebitda": 0.86,
+        "beta": 0.35,
+        "revenue_growth": 8.13,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.2,
+        "goodwill_ratio": 0.0,
+        "moat_score": 2
+      }
+    },
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 10.78,
+        "roe": 61.42,
+        "roic": 22.83,
+        "net_margin": 37.2,
+        "debt_ebitda": 0.86,
+        "beta": 0.35,
+        "revenue_growth": 8.13,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.2,
+        "goodwill_ratio": 3.55,
+        "moat_score": 2
       }
     }
   ]

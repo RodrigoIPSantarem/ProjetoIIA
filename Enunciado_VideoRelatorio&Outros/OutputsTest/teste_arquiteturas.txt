@@ -1,0 +1,13 @@
+C:\Users\rodri\AppData\Local\Python\bin\python.exe C:\Users\rodri\Desktop\IIA\ProjetoIIA\teste_arquiteturas.py 
+Dataset carregado: datasets\quality_dataset_20260525_163250.csv
+============================================================
+TESTE DE ARQUITETURAS MLP
+============================================================
+Dataset: 1500 amostras | Treino: 1200 | Teste: 300
+
+MLP (64, 32)             -> Accuracy: 95.00% | Iterações: 41
+MLP (128, 64)            -> Accuracy: 99.33% | Iterações: 68
+MLP (128, 64, 32)        -> Accuracy: 99.33% | Iterações: 48
+MLP (256, 128)           -> Accuracy: 99.00% | Iterações: 45
+
+Process finished with exit code 0

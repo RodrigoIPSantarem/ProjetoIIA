@@ -1,11 +1,10 @@
 # quality_investor_classifier.py
-# =============================================================================
 # IIA — Trabalho Prático
 # Sistema de Apoio à Decisão de Investimento (Protocolo Quality)
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
-# =============================================================================
+
 #
-# ARQUITECTURA DO SISTEMA (3 camadas):
+# ARQUITETURA DO SISTEMA (3 camadas):
 #
 #   CAMADA 1 — Kill Switches (lógica determinística)
 #     Filtros de rejeição imediata baseados em regras do protocolo.
@@ -19,7 +18,7 @@
 #     Fundamentação: classificação supervisionada com redes neuronais artificiais.
 #
 #   CAMADA 3 — Decisão Final (regras pós-ML)
-#     Traduz a classe prevista em acção concreta: comprar / acompanhar / ignorar,
+#     Traduz a classe prevista em ação concreta: comprar / acompanhar / ignorar,
 #     e determina o limite máximo de posição no portfólio.
 #
 # PIPELINE COMPLETO:
@@ -33,7 +32,7 @@
 #   - Redes neuronais artificiais (MLPClassifier)
 #   - Sistemas baseados em regras (kill switches determinísticos)
 #
-# =============================================================================
+
 
 import sys
 import os
@@ -52,15 +51,15 @@ from sklearn.metrics        import (
     accuracy_score
 )
 
-# =============================================================================
+
 # CONSTANTES E CONFIGURAÇÕES
-# =============================================================================
+
 
 # Nomes das classes — índice corresponde ao código numérico do target
 CLASS_NAMES = ["REJEITADA", "FRACA", "RAZOAVEL", "MUITO_BOA", "EXCELENTE"]
 
 # Features usadas pelo modelo de ML (excluindo quality_class que é o target)
-# A ordem aqui deve ser exactamente a mesma que no CSV gerado
+# A ordem aqui deve ser exatamente a mesma que no CSV gerado
 FEATURE_NAMES = [
     "pe_ratio",         # P/L — avaliação de mercado
     "roe",              # Return on Equity (%)
@@ -71,15 +70,15 @@ FEATURE_NAMES = [
     "revenue_growth",   # Crescimento de receita (%)
     "fcf_positive",     # FCF positivo? (0/1)
     "fco_negative_yrs", # Anos consecutivos de FCO negativo
-    "shares_dilution",  # Diluição de acções em 3 anos (%)
+    "shares_dilution",  # Diluição de ações em 3 anos (%)
     "moat_score",       # Vantagem competitiva: 0=Nenhum, 1=Narrow, 2=Wide
     "goodwill_ratio",   # Goodwill / Activos Totais (%)
 ]
 
 
-# =============================================================================
+
 # CAMADA 1 — KILL SWITCHES (regras determinísticas de rejeição imediata)
-# =============================================================================
+
 
 def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
     """
@@ -101,7 +100,7 @@ def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
     # KILL SWITCH 1: FCO Negativo em 2+ anos consecutivos
     # Fundamentação: empresa que não gera caixa operacional de forma persistente
     # depende de financiamento externo para sobreviver — risco estrutural.
-    # A excepção "growth em expansão" foi ELIMINADA na v3.6 do protocolo.
+    # A exceção "growth em expansão" foi ELIMINADA na v3.6 do protocolo.
     if empresa.get("fco_negative_yrs", 0) >= 2:
         razoes.append(
             f"FCO NEGATIVO {empresa['fco_negative_yrs']} anos consecutivos "
@@ -110,15 +109,15 @@ def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
 
     # KILL SWITCH 2: Dívida/EBITDA > 4x
     # Fundamentação: empresa com dívida impagável tem risco de insolvência
-    # em cenários de crise ou subida de taxas. Excepção: Utilities toleram 4x.
+    # em cenários de crise ou subida de taxas. Exceção: Utilities toleram 4x.
     if empresa.get("debt_ebitda", 0) > 4.0:
         razoes.append(
             f"DIVIDA/EBITDA = {empresa['debt_ebitda']:.2f}x "
             f"(limite: <= 4.0x)"
         )
 
-    # KILL SWITCH 3: Diluição de acções > 10% em 3 anos
-    # Fundamentação: emissão excessiva de acções transfere valor dos accionistas
+    # KILL SWITCH 3: Diluição de ações > 10% em 3 anos
+    # Fundamentação: emissão excessiva de ações transfere valor dos acionistas
     # existentes para novos investidores — sinal de necessidade de capital externo.
     # Excepção: REITs (obrigados por lei a distribuir 90% dos lucros).
     if empresa.get("shares_dilution", 0) > 10.0:
@@ -127,7 +126,7 @@ def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
             f"(limite: <= 10% em 3 anos)"
         )
 
-    # KILL SWITCH 4: Goodwill > 50% dos activos
+    # KILL SWITCH 4: Goodwill > 50% dos ativos
     # Fundamentação: goodwill excessivo pode ocultar deterioração real do negócio.
     # Uma impairment charge pode destruir o balanço de forma súbita.
     if empresa.get("goodwill_ratio", 0) > 50.0:
@@ -137,8 +136,8 @@ def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
         )
 
     # KILL SWITCH 5: Beta > 1.5
-    # Fundamentação: acções muito voláteis podem cair 70%+ num bear market.
-    # Mesmo com tese de investimento correcta, a pressão psicológica é brutal.
+    # Fundamentação: ações muito voláteis podem cair 70%+ num bear market.
+    # Mesmo com tese de investimento correta, a pressão psicológica é brutal.
     if empresa.get("beta", 0) > 1.5:
         razoes.append(
             f"BETA = {empresa['beta']:.2f} "
@@ -149,9 +148,9 @@ def aplicar_kill_switches(empresa: dict) -> tuple[bool, list[str]]:
     return rejeitada, razoes
 
 
-# =============================================================================
+
 # FUNÇÕES AUXILIARES DE DADOS
-# =============================================================================
+
 
 def carregar_dataset_mais_recente(pasta="datasets"):
     """
@@ -164,7 +163,7 @@ def carregar_dataset_mais_recente(pasta="datasets"):
     e consistência entre sessões.
 
     Se existirem vários ficheiros base, usa o mais recente (por nome —
-    o timestamp no nome garante a ordenação correcta).
+    o timestamp no nome garante a ordenação correta).
     """
     # Apanhar só datasets base — excluir ficheiros augmented
     todos    = sorted(glob.glob(os.path.join(pasta, "quality_dataset_*.csv")))
@@ -182,7 +181,22 @@ def carregar_dataset_mais_recente(pasta="datasets"):
 
 def preparar_dados(df):
     """
-    Separa as features (X) do target (y) e normaliza as features com StandardScaler.
+    Separa as features (X) do target (y).
+
+    NOTA: Esta função devolve apenas X não normalizado e y.
+    A normalização é feita DEPOIS do split treino/teste para evitar data leakage.
+    Ver a função normalizar_dados() abaixo.
+
+    Retorna X (não normalizado), y.
+    """
+    X = df[FEATURE_NAMES].values   # matriz de features (n_amostras × 12 features)
+    y = df["quality_class"].values  # vector de targets: 0=REJEITADA, ..., 4=EXCELENTE
+    return X, y, None  # None para compatibilidade com código existente
+
+
+def normalizar_dados(X_train, X_test):
+    """
+    Normaliza as features com StandardScaler, evitando data leakage.
 
     PORQUÊ NORMALIZAR — JUSTIFICAÇÃO MATEMÁTICA E PRÁTICA?
     ────────────────────────────────────────────────────────
@@ -194,61 +208,65 @@ def preparar_dados(df):
     SEM normalização, o KNN calcula distâncias euclidianas como:
       d = √[(roe_a - roe_b)² + (beta_a - beta_b)² + ...]
     Uma diferença de 50 pontos em ROE domina completamente uma diferença
-    de 0.5 em Beta, mesmo que ambas sejam igualmente importantes para a
-    classificação. O modelo ficaria "cego" às features de menor escala.
+    de 0.5 em Beta, mesmo que ambas sejam igualmente importantes.
+    O modelo ficaria "cego" às features de menor escala.
+
+    PORQUÊ fit APENAS NO TREINO?
+    ─────────────────────────────
+    O StandardScaler aprende a média e desvio padrão de cada feature.
+    Se fizéssemos fit em todo o dataset (treino + teste juntos), o scaler
+    estaria a aprender informação sobre o conjunto de teste — isso é
+    DATA LEAKAGE: o modelo "vê" indirectamente os dados de teste durante
+    o treino, o que leva a estimativas de accuracy artificialmente inflacionadas.
+
+    PROTOCOLO CORRETO:
+      scaler.fit(X_train)         → aprende média/std APENAS no treino
+      scaler.transform(X_train)   → aplica ao treino
+      scaler.transform(X_test)    → aplica ao teste com os mesmos parâmetros
 
     COM normalização (StandardScaler: x' = (x - média) / desvio_padrão):
       - Cada feature fica com média ≈ 0 e desvio padrão ≈ 1
       - Todas as features contribuem proporcionalmente para as distâncias
       - O MLP também beneficia: gradientes mais equilibrados → treino mais estável
 
-    NOTA CRÍTICA — fit vs transform:
-      O scaler é ajustado (fit) APENAS nos dados de treino, e depois aplicado
-      (transform) nos dados de teste. Se usássemos os dados de teste para ajustar
-      o scaler, estaríamos a "contaminar" o treino com informação do teste
-      (data leakage), o que levaria a estimativas de performance inflacionadas.
-
-    Retorna X_scaled, y, scaler (guardamos o scaler para normalizar
-    novas empresas em produção com a mesma transformação aprendida no treino).
+    Retorna X_train_scaled, X_test_scaled, scaler.
+    O scaler é guardado para normalizar novas empresas em produção.
     """
-    X = df[FEATURE_NAMES].values   # matriz de features (n_amostras × 12 features)
-    y = df["quality_class"].values  # vector de targets: 0=REJEITADA, ..., 4=EXCELENTE
-
-    # StandardScaler: subtrai a média e divide pelo desvio padrão de cada feature
-    # fit_transform no conjunto completo aqui (split é feito depois em train_test_split)
-    scaler   = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-
-    return X_scaled, y, scaler
+    scaler = StandardScaler()
+    # fit APENAS no treino — aprender média e std dos dados de treino
+    X_train_scaled = scaler.fit_transform(X_train)
+    # transform no teste com os parâmetros aprendidos no treino
+    X_test_scaled  = scaler.transform(X_test)
+    return X_train_scaled, X_test_scaled, scaler
 
 
-# =============================================================================
+
 # CAMADA 2 — MODELO DE ML (classificação supervisionada)
-# =============================================================================
+
 
 def treinar_modelo(X_train, y_train):
     """
     Treina um MLP (Rede Neuronal Artificial) para classificar empresas em 5 classes
     de qualidade: REJEITADA, FRACA, RAZOÁVEL, MUITO_BOA, EXCELENTE.
 
-    ARQUITECTURA DO MLP — DECISÕES TEÓRICAS:
+    ARQUITETURA DO MLP — DECISÕES TEÓRICAS:
     ─────────────────────────────────────────
     Camada de entrada: 12 neurónios (um por feature financeira)
       Cada neurónio recebe o valor normalizado de uma feature (pe_ratio, roe, ...).
 
-    Camadas ocultas: (128, 64, 32) — arquitectura em funil decrescente
+    Camadas ocultas: (128, 64, 32) — arquitetura em funil decrescente
       A redução progressiva de 128 → 64 → 32 neurónios força o modelo a aprender
-      representações cada vez mais compactas e abstractas dos dados.
+      representações cada vez mais compactas e abstratas dos dados.
       Experiências com (64,32) deram 94.74%; (128,64,32) dá 97.37% no mesmo dataset —
-      a camada adicional permite capturar interacções de 3ª ordem entre features
+      a camada adicional permite capturar interações de 3ª ordem entre features
       (ex: "ROE alto + ROIC baixo + dívida alta → alavancagem excessiva → FRACA").
 
     Camada de saída: 5 neurónios com softmax implícito
       Um neurónio por classe. O scikit-learn aplica softmax internamente, convertendo
-      as activações brutas em probabilidades que somam 1.0. A classe prevista é a
+      as ativações brutas em probabilidades que somam 1.0. A classe prevista é a
       que tem maior probabilidade.
 
-    FUNÇÃO DE ACTIVAÇÃO — PORQUÊ ReLU?
+    FUNÇÃO DE ATIVAÇÃO — PORQUÊ ReLU?
     ────────────────────────────────────
     ReLU: f(x) = max(0, x)
       - Resolve o "vanishing gradient problem" das funções sigmoide/tanh:
@@ -263,7 +281,7 @@ def treinar_modelo(X_train, y_train):
     OPTIMIZADOR — PORQUÊ ADAM?
     ───────────────────────────
     Adam (Adaptive Moment Estimation) combina duas ideias:
-      - Momentum: acumula gradientes passados para acelerar em direcções consistentes
+      - Momentum: acumula gradientes passados para acelerar em direções consistentes
       - RMSprop: adapta o learning rate individualmente por parâmetro
     Resultado: convergência mais rápida e robusta do que SGD puro, especialmente
     com datasets de tamanho moderado (1000-10000 amostras) como o nosso.
@@ -277,7 +295,7 @@ def treinar_modelo(X_train, y_train):
     mas early stopping continua útil para poupar tempo de treino.
     """
     modelo = MLPClassifier(
-        hidden_layer_sizes=(128, 64, 32),  # funil: camadas decrescentes aprendem representações mais abstractas
+        hidden_layer_sizes=(128, 64, 32),  # funil: camadas decrescentes aprendem representações mais abstratas
         activation="relu",                  # ReLU: f(x)=max(0,x) — evita vanishing gradient vs sigmoide/tanh
         solver="adam",                      # Adam: momentum + RMSprop — converge melhor que SGD puro
         max_iter=2000,                      # margem generosa para convergência completa
@@ -291,7 +309,7 @@ def treinar_modelo(X_train, y_train):
     # Em cada época, o modelo faz uma passagem forward (previsão), calcula a
     # cross-entropy loss (diferença entre probabilidades previstas e labels reais),
     # e propaga o gradiente backwards para ajustar todos os pesos.
-    # O Adam actualiza cada peso com um learning rate adaptativo.
+    # O Adam atualiza cada peso com um learning rate adaptativo.
     modelo.fit(X_train, y_train)
     print(f"  Treino concluído em {modelo.n_iter_} iterações")
     return modelo
@@ -334,15 +352,15 @@ def avaliar_modelo(modelo, X_test, y_test):
     return accuracy, y_pred
 
 
-# =============================================================================
+
 # CAMADA 3 — DECISÃO FINAL (regras pós-ML)
-# =============================================================================
+
 
 def gerar_decisao_final(classe_prevista: int, empresa: dict) -> dict:
     """
-    Traduz a classe prevista pelo modelo em acção concreta de investimento.
+    Traduz a classe prevista pelo modelo em ação concreta de investimento.
 
-    As regras de limites de posição são directamente do protocolo (Secção 9):
+    As regras de limites de posição são diretamente do protocolo (Secção 9):
       - EXCELENTE: limite 15% SE (cumulativo) Nota>=85 + Wide Moat + Beta<1.0
       - MUITO_BOA: limite 10% (5% se Beta > 1.3)
       - RAZOÁVEL: acompanhar, esperar melhor preço
@@ -399,9 +417,9 @@ def gerar_decisao_final(classe_prevista: int, empresa: dict) -> dict:
         }
 
 
-# =============================================================================
+
 # INTERFACE DE ANÁLISE — ANÁLISE DE UMA EMPRESA
-# =============================================================================
+
 
 def analisar_empresa(nome: str, metricas: dict, modelo, scaler) -> dict:
     """
@@ -411,7 +429,7 @@ def analisar_empresa(nome: str, metricas: dict, modelo, scaler) -> dict:
       1. Kill Switches → se falhar, rejeitar imediatamente
       2. Normalizar features → preparar para o modelo
       3. Modelo ML → prever a classe
-      4. Decisão Final → traduzir classe em acção
+      4. Decisão Final → traduzir classe em ação
 
     Parâmetros:
         nome:    nome da empresa (para relatório)
@@ -472,9 +490,9 @@ def analisar_empresa(nome: str, metricas: dict, modelo, scaler) -> dict:
     }
 
 
-# =============================================================================
+
 # PONTO DE ENTRADA PRINCIPAL
-# =============================================================================
+
 
 if __name__ == "__main__":
 
@@ -491,12 +509,15 @@ if __name__ == "__main__":
     print(f"  {len(df)} amostras carregadas | {len(FEATURE_NAMES)} features | 5 classes")
 
     # ------------------------------------------------------------------
-    # STAGE 1 — Preparar os dados (separar X/y e normalizar)
+    # STAGE 1 — Preparar os dados (separar X/y e dividir treino/teste)
     # ------------------------------------------------------------------
-    print("\n[STAGE 1] A preparar dados (normalizacao com StandardScaler)...")
-    X, y, scaler = preparar_dados(df)
+    print("\n[STAGE 1] A preparar dados...")
+    X, y, _ = preparar_dados(df)
 
-    # Dividir em 80% treino e 20% teste — o modelo nunca vê o conjunto de teste
+    # SPLIT ANTES DA NORMALIZAÇÃO — evitar data leakage
+    # O split deve acontecer ANTES de qualquer normalização.
+    # Se normalizássemos primeiro, o scaler aprenderia a média/std do teste,
+    # contaminando o processo de treino com informação futura.
     X_train, X_test, y_train, y_test = model_selection.train_test_split(
         X, y,
         test_size=0.20,       # 20% das amostras reservadas para avaliacao
@@ -504,6 +525,12 @@ if __name__ == "__main__":
         stratify=y            # garantir proporção igual de classes em treino e teste
     )
     print(f"  Treino: {len(X_train)} amostras | Teste: {len(X_test)} amostras")
+
+    # NORMALIZAÇÃO APÓS O SPLIT — protocolo correto sem data leakage
+    # O scaler aprende média/std APENAS nos dados de treino.
+    # Os mesmos parâmetros são depois aplicados ao teste.
+    X_train, X_test, scaler = normalizar_dados(X_train, X_test)
+    print(f"  Normalização: StandardScaler (fit no treino, transform no teste)")
 
     # ------------------------------------------------------------------
     # STAGE 2 — Treinar o modelo

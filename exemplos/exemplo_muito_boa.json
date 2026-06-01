@@ -1,0 +1,18 @@
+{
+  "nome": "RegionalBank AG (perfil Muito Boa)",
+  "metricas": {
+    "pe_ratio": 19.0,
+    "roe": 17.0,
+    "roic": 14.0,
+    "net_margin": 16.0,
+    "debt_ebitda": 1.2,
+    "beta": 0.95,
+    "revenue_growth": 10.0,
+    "fcf_positive": 1,
+    "fco_negative_yrs": 0,
+    "shares_dilution": 1.8,
+    "moat_score": 1,
+    "goodwill_ratio": 22.0
+  },
+  "_descricao": "Perfil MUITO BOA — Narrow Moat, Beta normal, limite 10%"
+}

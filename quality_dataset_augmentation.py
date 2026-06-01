@@ -1,10 +1,9 @@
 # quality_dataset_augmentation.py
-# =============================================================================
 # IIA — Trabalho Prático
 # Data Augmentation — Protocolo Quality Investor
 # Autores: Rodrigo Silva (240000762), Guilherme Caçador (240000675)
 #
-# OBJECTIVO:
+# OBJETIVO:
 #   Demonstrar data augmentation aplicada ao dataset financeiro:
 #   expandir o dataset de 380 para ~760 amostras adicionando variantes
 #   realistas de cada empresa, sem alterar a sua classe.
@@ -33,7 +32,7 @@
 #   STAGE 3 — Mixup augmentation (interpolação)
 #   STAGE 4 — Combinar e avaliar dataset aumentado
 #   STAGE 5 — Comparar modelos: dataset original vs aumentado
-# =============================================================================
+
 
 import numpy as np
 import pandas as pd
@@ -59,9 +58,9 @@ SEED = 42
 np.random.seed(SEED)
 
 
-# =============================================================================
+
 # STAGE 0 — CARREGAR DATASET ORIGINAL
-# =============================================================================
+
 
 print(SEP)
 print("  DATA AUGMENTATION — Quality Investor")
@@ -91,9 +90,9 @@ print(f"  Features binárias ({len(idx_binarias)}): {FEATURES_BINARIAS}")
 print(f"  Features ordinais ({len(idx_ordinais)}): {FEATURES_ORDINAIS}")
 
 
-# =============================================================================
+
 # FUNÇÕES DE AUGMENTATION
-# =============================================================================
+
 
 def gaussian_noise(X, y, sigma_pct=0.03):
     """
@@ -212,9 +211,9 @@ def mixup(X, y, alpha=0.1):
     return np.array(X_aug), np.array(y_aug)
 
 
-# =============================================================================
+
 # STAGE 1 — GAUSSIAN NOISE AUGMENTATION
-# =============================================================================
+
 
 print(f"\n[STAGE 1] Gaussian Noise augmentation (sigma=3%)...")
 X_noise, y_noise = gaussian_noise(X_orig, y_orig, sigma_pct=0.03)
@@ -227,9 +226,9 @@ for i in range(3):
     print(f"    original={orig:.2f}  augmented={aug:.2f}  diff={aug-orig:+.2f}")
 
 
-# =============================================================================
+
 # STAGE 2 — FEATURE JITTER AUGMENTATION
-# =============================================================================
+
 
 print(f"\n[STAGE 2] Feature Jitter augmentation (±5%)...")
 X_jitter, y_jitter = feature_jitter(X_orig, y_orig, jitter_pct=0.05)
@@ -242,9 +241,9 @@ for i in range(3):
     print(f"    original={orig:.2f}  augmented={aug:.2f}  factor={aug/orig:.3f}x")
 
 
-# =============================================================================
+
 # STAGE 3 — MIXUP AUGMENTATION
-# =============================================================================
+
 
 print(f"\n[STAGE 3] Mixup augmentation (alpha=0.1, dentro da mesma classe)...")
 X_mix, y_mix = mixup(X_orig, y_orig, alpha=0.1)
@@ -255,9 +254,9 @@ for classe in np.unique(y_mix):
     print(f"    {CLASS_NAMES[classe]:12s}: {n}")
 
 
-# =============================================================================
+
 # STAGE 4 — COMBINAR E AVALIAR DATASET AUMENTADO
-# =============================================================================
+
 
 print(f"\n[STAGE 4] Combinação do dataset aumentado...")
 print(SEP2)
@@ -289,9 +288,9 @@ df_aug.to_csv(caminho, index=False)
 print(f"\n  Dataset aumentado guardado: {caminho}")
 
 
-# =============================================================================
+
 # STAGE 5 — COMPARAR MODELOS: ORIGINAL vs AUMENTADO
-# =============================================================================
+
 
 print(f"\n[STAGE 5] Comparação: treino com original vs aumentado")
 print(SEP2)
@@ -310,7 +309,7 @@ def avaliar_dataset(X_treino, y_treino, nome):
     acc_knn = accuracy_score(y_test_fixo, knn.predict(Xte_s))
 
     # MLP
-    mlp = MLPClassifier(hidden_layer_sizes=(64,32), activation="relu",
+    mlp = MLPClassifier(hidden_layer_sizes=(128, 64, 32), activation="relu",
                         solver="adam", max_iter=500, random_state=42,
                         early_stopping=True, n_iter_no_change=20)
     mlp.fit(Xtr_s, y_treino)
@@ -333,7 +332,7 @@ print(f"  {SEP2}")
 X_train_o, _, y_train_o, _ = model_selection.train_test_split(
     X_orig_s, y_orig_arr, test_size=0.20, random_state=42, stratify=y_orig_arr
 )
-avaliar_dataset(X_train_o, y_train_o, "Original (304 amostras treino)")
+avaliar_dataset(X_train_o, y_train_o, f"Original ({len(X_train_o)} amostras treino)")
 
 # Treino com dataset aumentado
 sc_aug   = StandardScaler()
@@ -366,7 +365,7 @@ knn2 = KNeighborsClassifier(n_neighbors=5, metric="minkowski", p=2)
 knn2.fit(Xaug_tr_s, y_aug)
 acc_knn2 = accuracy_score(y_test_aug, knn2.predict(Xaug_te_s))
 
-mlp2 = MLPClassifier(hidden_layer_sizes=(64,32), activation="relu",
+mlp2 = MLPClassifier(hidden_layer_sizes=(128, 64, 32), activation="relu",
                      solver="adam", max_iter=500, random_state=42,
                      early_stopping=True, n_iter_no_change=20)
 mlp2.fit(Xaug_tr_s, y_aug)

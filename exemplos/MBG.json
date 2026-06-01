@@ -1,0 +1,95 @@
+{
+  "ticker": "MBG",
+  "nome": "Mercedes-Benz Group AG",
+  "data_extracao": "2026-05-26",
+  "fonte": "stockanalysis.com",
+  "ficheiros_fonte": [
+    "MBG_Captura de ecrã 2026-05-26 145912.png",
+    "screencapture-stockanalysis-quote-etr-MBG-financials-2026-05-26-14_59_52.png",
+    "screencapture-stockanalysis-quote-etr-MBG-financials-balance-sheet-2026-05-26-15_00_10.png",
+    "screencapture-stockanalysis-quote-etr-MBG-financials-cash-flow-statement-2026-05-26-15_00_24.png",
+    "screencapture-stockanalysis-quote-etr-MBG-financials-ratios-2026-05-26-15_00_43.png"
+  ],
+  "_confianca": {
+    "pe_ratio": "auto",
+    "roe": "auto",
+    "roic": "auto",
+    "net_margin": "auto",
+    "debt_ebitda": "auto",
+    "beta": "auto",
+    "revenue_growth": "auto",
+    "fcf_positive": "auto",
+    "fco_negative_yrs": "auto",
+    "shares_dilution": "auto",
+    "goodwill_ratio": "manual",
+    "moat_score": "manual"
+  },
+  "_nota": "Campos com confianca='manual' devem ser verificados e preenchidos manualmente. moat_score: 0=Nenhum, 1=Narrow Moat, 2=Wide Moat.",
+  "metricas": {
+    "pe_ratio": 9.98,
+    "roe": 5.31,
+    "roic": 2.07,
+    "net_margin": 3.85,
+    "debt_ebitda": 7.93,
+    "beta": 0.65,
+    "revenue_growth": 8.64,
+    "fcf_positive": 1,
+    "fco_negative_yrs": 0,
+    "shares_dilution": 2.36,
+    "goodwill_ratio": 0.0,
+    "moat_score": 2
+  },
+  "historico": [
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 998.0,
+        "roe": 5.31,
+        "roic": 2.07,
+        "net_margin": 3.85,
+        "debt_ebitda": 0.0,
+        "beta": 0.65,
+        "revenue_growth": -8.64,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "goodwill_ratio": 0.0,
+        "moat_score": 1
+      }
+    },
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 998.0,
+        "roe": 5.31,
+        "roic": 2.07,
+        "net_margin": 3.85,
+        "debt_ebitda": 0.0,
+        "beta": 0.65,
+        "revenue_growth": -8.64,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 0.0,
+        "goodwill_ratio": 0.0,
+        "moat_score": 1
+      }
+    },
+    {
+      "data_extracao": "2026-05-26",
+      "metricas": {
+        "pe_ratio": 998.0,
+        "roe": 5.31,
+        "roic": 2.07,
+        "net_margin": 3.85,
+        "debt_ebitda": 7.93,
+        "beta": 0.65,
+        "revenue_growth": 8.64,
+        "fcf_positive": 1,
+        "fco_negative_yrs": 0,
+        "shares_dilution": 2.36,
+        "goodwill_ratio": 0.0,
+        "moat_score": 1
+      }
+    }
+  ]
+}
