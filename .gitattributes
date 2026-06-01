@@ -1,1 +1,2 @@
 Enunciado_VideoRelatorio&Outros/Projeto_IIA.mp4 filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
